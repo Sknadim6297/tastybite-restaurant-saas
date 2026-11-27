@@ -166,22 +166,27 @@ summary:focus-visible {
     letter-spacing: -1px;
 }
 .auth-intro {
-    margin: 10px 0 30px;
+    margin: 10px 0 36px;
     color: var(--muted);
     font-size: 14px;
     line-height: 1.7;
 }
 .form-stack {
     display: grid;
-    gap: 21px;
+    gap: 28px;
 }
 .form-field {
     display: grid;
     min-width: 0;
+    gap: 10px;
+}
+.form-field[hidden],
+[data-proof-field][hidden],
+[data-reference-field][hidden] {
+    display: none !important;
 }
 form[data-plan-duration-form] .form-field[hidden] {
     display: none;
-    gap: 8px;
 }
 .form-field label {
     color: #263244;
@@ -190,10 +195,10 @@ form[data-plan-duration-form] .form-field[hidden] {
 }
 .form-field input {
     width: 100%;
-    height: 48px;
-    padding: 0 14px;
+    height: 50px;
+    padding: 0 15px;
     border: 1px solid #d8dee8;
-    border-radius: 8px;
+    border-radius: 10px;
     background: var(--white);
     color: var(--text);
     transition:
@@ -322,8 +327,9 @@ form[data-plan-duration-form] .form-field[hidden] {
 }
 .button-full {
     width: 100%;
-    min-height: 49px;
-    margin-top: 3px;
+    min-height: 52px;
+    margin-top: 8px;
+    border-radius: 10px;
 }
 .button-spinner {
     display: none;
@@ -349,7 +355,7 @@ form[data-plan-duration-form] .form-field[hidden] {
     display: flex;
     align-items: center;
     gap: 8px;
-    margin: 26px 0 0;
+    margin: 32px 0 0;
     color: #7a8798;
     font-size: 11px;
 }

@@ -66,6 +66,8 @@ class SubscriptionStatusController extends Controller
         $paymentSettings = $this->settings->group('payment');
         abort_unless($paymentSettings['manual_enabled'], 403, 'Payment submission is currently unavailable.');
 
+        $proofRequired = $this->settings->proofRequiredForMethod($request->input('payment_method'));
+
         $validated = $request->validate([
             'amount' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:99999999.99'],
             'payment_method' => ['required', Rule::in($paymentSettings['allowed_methods'])],
@@ -79,7 +81,8 @@ class SubscriptionStatusController extends Controller
             ],
             'notes' => ['nullable', 'string', 'max:2000'],
             'proof' => [
-                $paymentSettings['proof_required'] ? 'required' : 'nullable',
+                Rule::requiredIf($proofRequired),
+                'nullable',
                 'file',
                 'mimes:jpg,jpeg,png,pdf',
                 'max:5120',

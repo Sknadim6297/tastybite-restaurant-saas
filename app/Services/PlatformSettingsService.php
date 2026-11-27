@@ -112,6 +112,19 @@ class PlatformSettingsService
     }
 
     /**
+     * Cash payments never require uploaded proof or an online transaction ID.
+     * Online methods follow the platform "proof required" preference.
+     */
+    public function proofRequiredForMethod(?string $paymentMethod): bool
+    {
+        if ($paymentMethod === null || $paymentMethod === '' || $paymentMethod === 'cash') {
+            return false;
+        }
+
+        return (bool) ($this->group('payment')['proof_required'] ?? false);
+    }
+
+    /**
      * @param  array<string, mixed>  $values
      * @return array<string, mixed>
      */

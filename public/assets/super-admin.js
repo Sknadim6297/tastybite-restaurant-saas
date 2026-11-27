@@ -1,4 +1,52 @@
 document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('[data-payment-method]').forEach((methodSelect) => {
+        const form = methodSelect.closest('form');
+        const proofInput = form?.querySelector('[data-proof-input]');
+        const proofField = form?.querySelector('[data-proof-field]');
+        const referenceField = form?.querySelector('[data-reference-field]');
+        const referenceInput = form?.querySelector('[data-transaction-reference]');
+        const requirementLabel = form?.querySelector('[data-proof-requirement-label]');
+        if (!proofInput) return;
+
+        const syncProofRequirement = () => {
+            const isCash = methodSelect.value === 'cash';
+            const settingsRequireProof = proofInput.dataset.proofRequiredBySettings === '1';
+            const proofRequired = settingsRequireProof && !isCash;
+
+            if (proofField) {
+                proofField.hidden = isCash;
+            }
+            if (referenceField) {
+                referenceField.hidden = isCash;
+            }
+            if (referenceInput) {
+                referenceInput.disabled = isCash;
+                if (isCash) {
+                    referenceInput.value = '';
+                }
+            }
+
+            proofInput.disabled = isCash;
+            if (isCash) {
+                proofInput.value = '';
+                proofInput.removeAttribute('required');
+            } else if (proofRequired) {
+                proofInput.setAttribute('required', 'required');
+            } else {
+                proofInput.removeAttribute('required');
+            }
+
+            if (requirementLabel) {
+                requirementLabel.textContent = proofRequired
+                    ? (requirementLabel.dataset.requiredText || '(required)')
+                    : (requirementLabel.dataset.optionalText || '(optional)');
+            }
+        };
+
+        methodSelect.addEventListener('change', syncProofRequirement);
+        syncProofRequirement();
+    });
+
     document.querySelectorAll('form[data-subscription-payment-form]').forEach((form) => {
         const restaurantSelect = form.querySelector('[data-payment-restaurant]');
         const subscriptionSelect = form.querySelector('[data-payment-subscription]');

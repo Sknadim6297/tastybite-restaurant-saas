@@ -336,6 +336,140 @@ class SuperAdminPaymentManagementTest extends TestCase
         $this->assertDatabaseCount('subscription_payments', 0);
     }
 
+    public function test_cash_payment_does_not_require_proof_when_proof_is_otherwise_required(): void
+    {
+        $admin = $this->actingAsSuperAdmin();
+        app(\App\Services\PlatformSettingsService::class)->saveGroup('payment', [
+            'manual_enabled' => true,
+            'currency' => 'INR',
+            'allowed_methods' => ['cash', 'bank_transfer', 'upi', 'other'],
+            'instructions' => '',
+            'proof_required' => true,
+        ], $admin);
+
+        $restaurant = $this->createRestaurant();
+        $plan = $this->createPlan();
+        $this->createSubscription($restaurant, $plan);
+
+        $createPage = $this->get(route('super-admin.payments.create'))
+            ->assertOk()
+            ->assertSee('data-proof-required-by-settings="1"', false)
+            ->assertSee('data-proof-field', false)
+            ->assertSee('data-reference-field', false);
+
+        $createHtml = $createPage->getContent();
+        $this->assertMatchesRegularExpression('/data-proof-field\s+hidden\b/', $createHtml);
+        $this->assertMatchesRegularExpression('/data-reference-field\s+hidden\b/', $createHtml);
+        $this->assertMatchesRegularExpression('/id="proof"[^>]*\sdisabled\b/', $createHtml);
+        $this->assertDoesNotMatchRegularExpression('/id="proof"[^>]*(?<![\w-])required(?![\w-])/', $createHtml);
+        $this->assertStringContainsString('.form-field[hidden]', file_get_contents(public_path('assets/super-admin.css')));
+
+        $this->post(route('super-admin.payments.store'), array_merge(
+            $this->paymentInput($restaurant, $plan),
+            [
+                'payment_method' => 'cash',
+                'transaction_reference' => null,
+            ],
+        ))->assertRedirect(route('super-admin.payments.show', SubscriptionPayment::query()->firstOrFail()));
+
+        $payment = SubscriptionPayment::query()->firstOrFail();
+        $this->assertSame('cash', $payment->payment_method);
+        $this->assertNull($payment->transaction_reference);
+        $this->assertNull($payment->proof_path);
+        $this->assertSame('pending', $payment->status);
+
+        $this->post(route('super-admin.payments.approve', $payment))
+            ->assertRedirect(route('super-admin.payments.show', $payment))
+            ->assertSessionHas('status', 'Payment approved successfully.');
+
+        $this->assertSame('approved', $payment->fresh()->status);
+        $this->assertNull($payment->fresh()->proof_path);
+    }
+
+    public function test_non_cash_payment_still_requires_proof_when_proof_is_required(): void
+    {
+        $admin = $this->actingAsSuperAdmin();
+        app(\App\Services\PlatformSettingsService::class)->saveGroup('payment', [
+            'manual_enabled' => true,
+            'currency' => 'INR',
+            'allowed_methods' => ['cash', 'bank_transfer', 'upi', 'other'],
+            'instructions' => '',
+            'proof_required' => true,
+        ], $admin);
+
+        $restaurant = $this->createRestaurant();
+        $plan = $this->createPlan();
+        $this->createSubscription($restaurant, $plan);
+
+        $this->from(route('super-admin.payments.create'))
+            ->post(route('super-admin.payments.store'), $this->paymentInput($restaurant, $plan))
+            ->assertRedirect(route('super-admin.payments.create'))
+            ->assertSessionHasErrors('proof');
+
+        $this->assertDatabaseCount('subscription_payments', 0);
+    }
+
+    public function test_online_payment_with_valid_proof_succeeds_when_proof_is_required(): void
+    {
+        Storage::fake('local');
+
+        $admin = $this->actingAsSuperAdmin();
+        app(\App\Services\PlatformSettingsService::class)->saveGroup('payment', [
+            'manual_enabled' => true,
+            'currency' => 'INR',
+            'allowed_methods' => ['cash', 'bank_transfer', 'upi', 'other'],
+            'instructions' => '',
+            'proof_required' => true,
+        ], $admin);
+
+        $restaurant = $this->createRestaurant();
+        $plan = $this->createPlan();
+        $this->createSubscription($restaurant, $plan);
+
+        $this->post(route('super-admin.payments.store'), array_merge(
+            $this->paymentInput($restaurant, $plan),
+            [
+                'payment_method' => 'upi',
+                'transaction_reference' => 'UPI-PROOF-1',
+                'proof' => UploadedFile::fake()->create('receipt.pdf', 10, 'application/pdf'),
+            ],
+        ))->assertRedirect(route('super-admin.payments.show', SubscriptionPayment::query()->firstOrFail()));
+
+        $payment = SubscriptionPayment::query()->firstOrFail();
+        $this->assertSame('upi', $payment->payment_method);
+        $this->assertSame('UPI-PROOF-1', $payment->transaction_reference);
+        $this->assertNotNull($payment->proof_path);
+        Storage::disk('local')->assertExists($payment->proof_path);
+    }
+
+    public function test_payment_create_form_marks_proof_required_for_non_cash_old_input(): void
+    {
+        $admin = $this->actingAsSuperAdmin();
+        app(\App\Services\PlatformSettingsService::class)->saveGroup('payment', [
+            'manual_enabled' => true,
+            'currency' => 'INR',
+            'allowed_methods' => ['cash', 'bank_transfer', 'upi', 'other'],
+            'instructions' => '',
+            'proof_required' => true,
+        ], $admin);
+
+        $html = $this->withSession(['_old_input' => ['payment_method' => 'upi']])
+            ->get(route('super-admin.payments.create'))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertDoesNotMatchRegularExpression('/data-proof-field\s+hidden\b/', $html);
+        $this->assertDoesNotMatchRegularExpression('/data-reference-field\s+hidden\b/', $html);
+        $this->assertMatchesRegularExpression('/id="proof"[^>]*(?<![\w-])required(?![\w-])/', $html);
+        $this->assertStringContainsString('(required; PDF, JPG or PNG, up to 5 MB)', $html);
+        $script = file_get_contents(public_path('assets/super-admin.js'));
+        $this->assertIsString($script);
+        $this->assertStringContainsString('proofField.hidden = isCash', $script);
+        $this->assertStringContainsString('referenceField.hidden = isCash', $script);
+        $this->assertStringContainsString("methodSelect.value === 'cash'", $script);
+        $this->assertStringContainsString('proofInput.removeAttribute(\'required\')', $script);
+    }
+
     public function test_restaurant_subscription_endpoint_returns_saved_subscription_and_payment_summary(): void
     {
         $this->actingAsSuperAdmin();
@@ -559,6 +693,56 @@ class SuperAdminPaymentManagementTest extends TestCase
         ])->assertRedirect(route('restaurant.subscription'))
             ->assertSessionHasErrors('subscription');
         $this->assertDatabaseCount('subscription_payments', 1);
+    }
+
+    public function test_owner_cash_payment_succeeds_without_proof_when_proof_is_required(): void
+    {
+        $admin = $this->actingAsSuperAdmin();
+        app(\App\Services\PlatformSettingsService::class)->saveGroup('payment', [
+            'manual_enabled' => true,
+            'currency' => 'INR',
+            'allowed_methods' => ['cash', 'bank_transfer', 'upi', 'other'],
+            'instructions' => '',
+            'proof_required' => true,
+        ], $admin);
+
+        $restaurant = $this->createRestaurant();
+        $plan = $this->createPlan();
+        $subscription = $this->createSubscription($restaurant, $plan, $admin);
+        $subscription->update(['status' => 'pending_payment']);
+        $owner = User::create([
+            'restaurant_id' => $restaurant->id,
+            'name' => 'Cash Owner',
+            'email' => 'cash-owner@example.test',
+            'password' => 'StrongOwnerPass123!',
+            'role' => 'owner',
+            'status' => 'active',
+        ]);
+        $this->actingAs($owner, 'web')->withSession([
+            'restaurant_user_password_version' => hash('sha256', $owner->getAuthPassword()),
+        ]);
+
+        $this->from(route('restaurant.subscription'))
+            ->post(route('restaurant.subscription.payments.store', $subscription), [
+                'amount' => '100.00',
+                'payment_method' => 'upi',
+            ])
+            ->assertRedirect(route('restaurant.subscription'))
+            ->assertSessionHasErrors('proof');
+
+        $this->post(route('restaurant.subscription.payments.store', $subscription), [
+            'amount' => '100.00',
+            'payment_method' => 'cash',
+        ])->assertRedirect(route('restaurant.subscription'))
+            ->assertSessionHas('status', 'Payment details submitted for verification.');
+
+        $this->assertDatabaseHas('subscription_payments', [
+            'restaurant_subscription_id' => $subscription->id,
+            'payment_method' => 'cash',
+            'amount' => '100.00',
+            'proof_path' => null,
+            'status' => 'pending',
+        ]);
     }
 
     public function test_rejecting_owner_payment_keeps_subscription_inactive_and_allows_resubmission(): void

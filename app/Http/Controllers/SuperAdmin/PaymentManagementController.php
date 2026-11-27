@@ -157,6 +157,8 @@ class PaymentManagementController extends Controller
         $preferences = $this->settings->group('payment');
         abort_unless($preferences['manual_enabled'], 403, 'Manual payment recording is disabled in platform settings.');
 
+        $proofRequired = $this->settings->proofRequiredForMethod($request->input('payment_method'));
+
         $validated = $request->validate([
             'restaurant_id' => ['required', 'integer', 'exists:restaurants,id'],
             'restaurant_subscription_id' => ['required', 'integer', 'exists:restaurant_subscriptions,id'],
@@ -170,7 +172,13 @@ class PaymentManagementController extends Controller
             ],
             'paid_at' => ['required', 'date'],
             'notes' => ['nullable', 'string', 'max:5000'],
-            'proof' => [$preferences['proof_required'] ? 'required' : 'nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+            'proof' => [
+                Rule::requiredIf($proofRequired),
+                'nullable',
+                'file',
+                'mimes:jpg,jpeg,png,pdf',
+                'max:5120',
+            ],
         ]);
 
         $subscriptionExists = RestaurantSubscription::query()

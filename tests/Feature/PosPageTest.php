@@ -151,13 +151,13 @@ class PosPageTest extends TestCase
             ->assertSee('id="billingPanel"', false)
             ->assertSee('id="checkoutTitle"', false)
             ->assertSee('assets/app-font.css', false)
-            ->assertSee('fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap', false)
+            ->assertSee('fonts.googleapis.com/css2?family=Lexend:wght@100..900&display=swap', false)
             ->assertSee('id="openHeldBills"', false)
             ->assertSee('id="heldBillsDialog"', false)
             ->assertSee('id="heldBillsCount"', false)
             ->assertSee('No held bills')
             ->assertSee('Orders you put on hold will appear here.')
-            ->assertSee('fonts.googleapis.com/css2?family=Inter', false)
+            ->assertSee('fonts.googleapis.com/css2?family=Lexend', false)
             ->assertSee('Orders')
             ->assertDontSee('New Order')
             ->assertDontSee('Choose order type and table details')
@@ -193,7 +193,7 @@ class PosPageTest extends TestCase
             ->assertDontSee('nextBilling"')
             ->assertDontSee('generateBill');
 
-        $this->assertSame(1, substr_count($response->getContent(), 'fonts.googleapis.com/css2?family=Inter'));
+        $this->assertSame(1, substr_count($response->getContent(), 'fonts.googleapis.com/css2?family=Lexend'));
 
         $script = file_get_contents(public_path('assets/script.js'));
         $this->assertIsString($script);

@@ -51,24 +51,27 @@
                             <input id="amount-{{ $restaurantSubscription->id }}" name="amount" type="number" min="0.01" max="{{ $summary['available_amount'] }}" step="0.01" value="{{ old('amount') }}" required>
                             @error('amount')<span class="field-error">{{ $message }}</span>@enderror
                         </div>
+                        @php($selectedPaymentMethod = old('payment_method'))
+                        @php($isCashMethod = $selectedPaymentMethod === 'cash')
+                        @php($proofRequiredForMethod = $paymentSettings['proof_required'] && ! $isCashMethod)
                         <div class="form-field">
                             <label for="payment-method-{{ $restaurantSubscription->id }}">Payment method</label>
-                            <select id="payment-method-{{ $restaurantSubscription->id }}" name="payment_method" required>
+                            <select id="payment-method-{{ $restaurantSubscription->id }}" name="payment_method" required data-payment-method>
                                 <option value="">Select a method</option>
                                 @foreach($paymentSettings['allowed_methods'] as $method)
-                                    <option value="{{ $method }}" @selected(old('payment_method') === $method)>{{ ucfirst(str_replace('_', ' ', $method)) }}</option>
+                                    <option value="{{ $method }}" @selected($selectedPaymentMethod === $method)>{{ ucfirst(str_replace('_', ' ', $method)) }}</option>
                                 @endforeach
                             </select>
                             @error('payment_method')<span class="field-error">{{ $message }}</span>@enderror
                         </div>
-                        <div class="form-field">
-                            <label for="reference-{{ $restaurantSubscription->id }}">Transaction reference</label>
-                            <input id="reference-{{ $restaurantSubscription->id }}" name="transaction_reference" value="{{ old('transaction_reference') }}" maxlength="255">
+                        <div class="form-field" data-reference-field @if($isCashMethod) hidden @endif>
+                            <label for="reference-{{ $restaurantSubscription->id }}">Transaction reference <span class="field-hint-inline">(optional)</span></label>
+                            <input id="reference-{{ $restaurantSubscription->id }}" name="transaction_reference" value="{{ old('transaction_reference') }}" maxlength="255" data-transaction-reference @if($isCashMethod) disabled @endif>
                             @error('transaction_reference')<span class="field-error">{{ $message }}</span>@enderror
                         </div>
-                        <div class="form-field">
-                            <label for="proof-{{ $restaurantSubscription->id }}">Payment proof{{ $paymentSettings['proof_required'] ? ' (required)' : ' (optional)' }}</label>
-                            <input id="proof-{{ $restaurantSubscription->id }}" name="proof" type="file" accept=".jpg,.jpeg,.png,.pdf" @required($paymentSettings['proof_required'])>
+                        <div class="form-field" data-proof-field @if($isCashMethod) hidden @endif>
+                            <label for="proof-{{ $restaurantSubscription->id }}">Payment proof<span data-proof-requirement-label data-required-text=" (required)" data-optional-text=" (optional)">{{ $proofRequiredForMethod ? ' (required)' : ' (optional)' }}</span></label>
+                            <input id="proof-{{ $restaurantSubscription->id }}" name="proof" type="file" accept=".jpg,.jpeg,.png,.pdf" data-proof-input data-proof-required-by-settings="{{ $paymentSettings['proof_required'] ? '1' : '0' }}" @if($proofRequiredForMethod) required @endif @if($isCashMethod) disabled @endif>
                             <span class="field-hint">JPG, PNG, or PDF up to 5 MB.</span>
                             @error('proof')<span class="field-error">{{ $message }}</span>@enderror
                         </div>

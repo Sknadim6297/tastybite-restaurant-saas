@@ -118,7 +118,7 @@
                     <label class="settings-toggle-row">
                         <input type="checkbox" name="proof_required" value="1" @checked(old('proof_required', $payment['proof_required']))>
                         <span class="settings-toggle" aria-hidden="true"></span>
-                        <span class="settings-toggle-copy"><strong>Require proof attachment</strong><small>Applies only to new manual payment submissions.</small></span>
+                        <span class="settings-toggle-copy"><strong>Require proof attachment</strong><small>Applies to online methods (UPI, bank transfer, other). Cash payments never require proof or a transaction ID.</small></span>
                     </label>
                     <label class="settings-field">
                         <span class="settings-field-label">Currency</span>

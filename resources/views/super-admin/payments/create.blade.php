@@ -92,10 +92,25 @@
                 <input id="amount" type="number" name="amount" min="0.01" max="99999999.99" step="0.01" value="{{ old('amount') }}" required data-payment-amount>
                 @error('amount')<span class="field-error">{{ $message }}</span>@enderror
             </div>
-            <div class="form-field"><label for="payment_method">Payment method</label><select id="payment_method" name="payment_method" required>@foreach(['cash'=>'Cash','bank_transfer'=>'Bank Transfer','upi'=>'UPI','other'=>'Other'] as $value=>$label)@if(in_array($value, $paymentPreferences['allowed_methods'], true))<option value="{{ $value }}" @selected(old('payment_method') === $value)>{{ $label }}</option>@endif @endforeach</select>@error('payment_method')<span class="field-error">{{ $message }}</span>@enderror</div>
-            <div class="form-field"><label for="transaction_reference">Transaction reference <span class="field-hint-inline">(optional)</span></label><input id="transaction_reference" name="transaction_reference" value="{{ old('transaction_reference') }}" maxlength="255">@error('transaction_reference')<span class="field-error">{{ $message }}</span>@enderror</div>
+            @php
+                $paymentMethodOptions = collect(['cash' => 'Cash', 'bank_transfer' => 'Bank Transfer', 'upi' => 'UPI', 'other' => 'Other'])
+                    ->only($paymentPreferences['allowed_methods']);
+                $selectedPaymentMethod = old('payment_method', $paymentMethodOptions->keys()->first());
+                $isCashMethod = $selectedPaymentMethod === 'cash';
+                $proofRequiredForMethod = $paymentPreferences['proof_required'] && ! $isCashMethod;
+            @endphp
+            <div class="form-field"><label for="payment_method">Payment method</label><select id="payment_method" name="payment_method" required data-payment-method>@foreach($paymentMethodOptions as $value => $label)<option value="{{ $value }}" @selected($selectedPaymentMethod === $value)>{{ $label }}</option>@endforeach</select>@error('payment_method')<span class="field-error">{{ $message }}</span>@enderror</div>
+            <div class="form-field" data-reference-field @if($isCashMethod) hidden @endif>
+                <label for="transaction_reference">Transaction reference <span class="field-hint-inline">(optional)</span></label>
+                <input id="transaction_reference" name="transaction_reference" value="{{ old('transaction_reference') }}" maxlength="255" data-transaction-reference @if($isCashMethod) disabled @endif>
+                @error('transaction_reference')<span class="field-error">{{ $message }}</span>@enderror
+            </div>
             <div class="form-field"><label for="paid_at">Payment date</label><input id="paid_at" type="datetime-local" name="paid_at" value="{{ old('paid_at', $paidAt) }}" required>@error('paid_at')<span class="field-error">{{ $message }}</span>@enderror</div>
-            <div class="form-field"><label for="proof">Payment proof <span class="field-hint-inline">({{ $paymentPreferences['proof_required'] ? 'required' : 'optional' }}; PDF, JPG or PNG, up to 5 MB)</span></label><input id="proof" type="file" name="proof" accept=".pdf,.jpg,.jpeg,.png" @required($paymentPreferences['proof_required'])>@error('proof')<span class="field-error">{{ $message }}</span>@enderror</div>
+            <div class="form-field" data-proof-field @if($isCashMethod) hidden @endif>
+                <label for="proof">Payment proof <span class="field-hint-inline" data-proof-requirement-label data-required-text="(required; PDF, JPG or PNG, up to 5 MB)" data-optional-text="(optional; PDF, JPG or PNG, up to 5 MB)">({{ $proofRequiredForMethod ? 'required' : 'optional' }}; PDF, JPG or PNG, up to 5 MB)</span></label>
+                <input id="proof" type="file" name="proof" accept=".pdf,.jpg,.jpeg,.png" data-proof-input data-proof-required-by-settings="{{ $paymentPreferences['proof_required'] ? '1' : '0' }}" @if($proofRequiredForMethod) required @endif @if($isCashMethod) disabled @endif>
+                @error('proof')<span class="field-error">{{ $message }}</span>@enderror
+            </div>
             <div class="form-field form-field-full"><label for="notes">Notes</label><textarea id="notes" name="notes" rows="4" maxlength="5000">{{ old('notes') }}</textarea>@error('notes')<span class="field-error">{{ $message }}</span>@enderror</div>
         </div>
         <div class="form-actions"><a class="button button-secondary" href="{{ route('super-admin.payments.index') }}">Cancel</a><button class="button button-primary" type="submit" disabled data-payment-submit><span class="button-label">Record pending payment</span><span class="button-spinner" aria-hidden="true"></span></button></div>

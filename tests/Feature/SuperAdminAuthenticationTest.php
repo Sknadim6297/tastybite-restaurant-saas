@@ -28,9 +28,9 @@ class SuperAdminAuthenticationTest extends TestCase
             ->assertOk()
             ->assertSee('Welcome back')
             ->assertSee('assets/app-font.css', false)
-            ->assertSee('fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap', false)
+            ->assertSee('fonts.googleapis.com/css2?family=Lexend:wght@100..900&display=swap', false)
             ->assertHeader('Referrer-Policy', 'no-referrer');
-        $this->assertSame(1, substr_count($response->getContent(), 'fonts.googleapis.com/css2?family=Inter'));
+        $this->assertSame(1, substr_count($response->getContent(), 'fonts.googleapis.com/css2?family=Lexend'));
         $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
     }
 
