@@ -27,6 +27,11 @@ class RestaurantTableOccupancy extends Model
         return $this->belongsTo(RestaurantPosOrder::class, 'pos_order_id');
     }
 
+    public function posOrder(): BelongsTo
+    {
+        return $this->belongsTo(RestaurantPosOrder::class, 'pos_order_id');
+    }
+
     public function group(): BelongsTo
     {
         return $this->belongsTo(RestaurantTableGroup::class, 'group_id');

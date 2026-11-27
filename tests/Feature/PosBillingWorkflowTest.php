@@ -187,6 +187,18 @@ class PosBillingWorkflowTest extends TestCase
         $this->assertStringNotContainsString('color: #111', $cashHtml);
         $this->assertStringContainsString('opacity: 1 !important', $cashHtml);
         $this->assertStringNotContainsString('opacity: 0', $cashHtml);
+        $this->assertStringContainsString('background: #ea580c', $cashHtml);
+        $this->assertStringContainsString('.toolbar { display: none !important; }', $cashHtml);
+        $this->assertStringContainsString('max-width: 42px', $cashHtml);
+        $this->assertStringContainsString('@media print', $cashHtml);
+        $this->assertMatchesRegularExpression('/@media print[\s\S]*\.logo-wrap img[\s\S]*grayscale\(100%\)/', $cashHtml);
+        $screenCss = strstr($cashHtml, '@media print', true) ?: '';
+        $this->assertStringContainsString('.logo-wrap img', $screenCss);
+        $this->assertStringNotContainsString('grayscale(100%)', $screenCss);
+        $this->assertStringContainsString('data-print-trigger', $cashHtml);
+        $this->assertStringContainsString('assets/pos-print.js', $cashHtml);
+        $this->assertStringNotContainsString("window.addEventListener('load', function () { window.print(); })", $cashHtml);
+        $this->assertStringContainsString('Preview only until Print is clicked', $cashHtml);
 
         $this->restaurant->update(['receipt_paper_mm' => 80]);
         $upiSale = $this->postJson(route('pos.orders.store'), $this->payload($shortItem, 'thermal-upi', 'upi'))
@@ -232,8 +244,17 @@ class PosBillingWorkflowTest extends TestCase
         $this->assertSame(1, RestaurantPosKot::query()->value('reprint_count'));
         $this->assertFalse($first->json('reprinted'));
         $this->assertTrue($second->json('reprinted'));
+        $this->assertSame(
+            route('restaurant.orders.kot.show', [
+                'order' => $first->json('order_id'),
+                'kot' => $first->json('kot_id'),
+            ]),
+            $first->json('print_url'),
+        );
+        $this->assertStringNotContainsString('print=1', (string) $first->json('print_url'));
 
-        $this->get(route('restaurant.orders.kot', $first->json('order_id')))
+        $this->restaurant->update(['receipt_paper_mm' => 80]);
+        $kotHtml = $this->get(route('restaurant.orders.kot', $first->json('order_id')))
             ->assertOk()
             ->assertSee($first->json('kot_number'))
             ->assertSee($first->json('order_number'))
@@ -242,7 +263,39 @@ class PosBillingWorkflowTest extends TestCase
             ->assertSee('Takeaway')
             ->assertDontSee('₹')
             ->assertDontSee('Grand')
-            ->assertDontSee('Tax');
+            ->assertDontSee('Tax')
+            ->getContent();
+
+        $this->assertStringContainsString('data-paper-mm="80"', $kotHtml);
+        $this->assertStringContainsString('size: 80mm auto', $kotHtml);
+        $this->assertStringContainsString('color: #000000', $kotHtml);
+        $this->assertStringContainsString('background: #ea580c', $kotHtml);
+        $this->assertStringContainsString('.toolbar { display: none !important; }', $kotHtml);
+        $this->assertStringContainsString('class="item-name"', $kotHtml);
+        $this->assertStringContainsString('class="num"', $kotHtml);
+        $this->assertStringContainsString('KITCHEN ORDER TICKET', $kotHtml);
+        $this->assertStringContainsString('max-width: 54px', $kotHtml);
+        $this->assertMatchesRegularExpression('/@media print[\s\S]*\.logo-wrap img[\s\S]*grayscale\(100%\)/', $kotHtml);
+        $screenCss = strstr($kotHtml, '@media print', true) ?: '';
+        $this->assertStringNotContainsString('grayscale(100%)', $screenCss);
+        $this->assertStringContainsString('data-print-trigger', $kotHtml);
+        $this->assertStringContainsString('assets/pos-print.js', $kotHtml);
+        $this->assertStringNotContainsString("window.addEventListener('load', function () { window.print(); })", $kotHtml);
+        $this->assertStringContainsString('Preview only until Print is clicked', $kotHtml);
+
+        $legacyAutoprintKot = $this->get(route('restaurant.orders.kot', [
+            'order' => $first->json('order_id'),
+            'print' => 1,
+        ]))->assertOk()->getContent();
+        $this->assertStringContainsString('data-print-trigger', $legacyAutoprintKot);
+        $this->assertStringNotContainsString("window.addEventListener('load', function () { window.print(); })", $legacyAutoprintKot);
+
+        $narrowKot = $this->get(route('restaurant.orders.kot', [
+            'order' => $first->json('order_id'),
+            'paper' => 58,
+        ]))->assertOk()->getContent();
+        $this->assertStringContainsString('data-paper-mm="58"', $narrowKot);
+        $this->assertStringContainsString('max-width: 42px', $narrowKot);
 
         $sale = $this->postJson(route('pos.orders.store'), $this->payload($product, 'kot-order-1', 'cash', [
             'resumed_order_id' => $first->json('order_id'),

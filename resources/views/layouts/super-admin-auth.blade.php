@@ -6,7 +6,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Super Admin') · TastyBite</title>
     @include('components.app-fonts')
-    <link rel="stylesheet" href="{{ asset('assets/super-admin.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/super-admin.css') }}?v={{ filemtime(public_path('assets/super-admin.css')) }}">
 </head>
 <body class="auth-page">
     <main class="auth-shell">
@@ -36,6 +36,6 @@
     </main>
 
     @include('components.super-admin.toasts')
-    <script src="{{ asset('assets/super-admin.js') }}" defer></script>
+    <script src="{{ asset('assets/super-admin.js') }}?v={{ filemtime(public_path('assets/super-admin.js')) }}" defer></script>
 </body>
 </html>

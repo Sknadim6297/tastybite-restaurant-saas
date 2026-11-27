@@ -85,18 +85,23 @@
             display: inline-block;
             border: 0;
             margin: 0 4px 6px;
-            padding: 10px 16px;
-            background: #000000;
+            padding: 11px 22px;
+            background: #ea580c;
             color: #ffffff;
-            border-radius: 4px;
+            border-radius: 6px;
             cursor: pointer;
             font-weight: 700;
             text-decoration: none;
             font-family: Arial, sans-serif;
+            transition: background 0.16s ease;
+        }
+        .toolbar button:hover,
+        .toolbar a:hover {
+            background: #c2410c;
         }
         .toolbar .hint {
             margin: 0;
-            color: #333333;
+            color: #64748b;
             font: 12px/1.4 Arial, sans-serif;
             font-weight: 400;
         }
@@ -113,15 +118,16 @@
         }
         .center { text-align: center; }
         .logo-wrap {
-            margin: 0 auto 4px;
+            margin: 0 auto 6px;
             text-align: center;
         }
         .logo-wrap img {
             display: inline-block;
-            width: {{ $isNarrow ? '28px' : '36px' }};
-            height: {{ $isNarrow ? '28px' : '36px' }};
+            width: auto;
+            height: auto;
+            max-width: {{ $isNarrow ? '42px' : '54px' }};
+            max-height: {{ $isNarrow ? '42px' : '54px' }};
             object-fit: contain;
-            filter: grayscale(100%) contrast(180%) brightness(90%);
         }
         .shop-name {
             margin: 0;
@@ -280,14 +286,14 @@
         }
     </style>
 </head>
-<body>
+<body data-print-document="bill">
     @unless($pdf ?? false)
     <div class="toolbar">
-        <button type="button" onclick="window.print()">Print</button>
+        <button type="button" data-print-trigger>Print</button>
         @if($invoice)
-            <a href="{{ route('restaurant.orders.invoice.pdf', $order) }}">Download PDF</a>
+            <a href="{{ route('restaurant.orders.invoice.pdf', $order) }}" download>Download PDF</a>
         @endif
-        <p class="hint">Paper: {{ $paperMm }}mm · Set printer density/darkness to maximum · Prefer “Actual size” / 100% scale</p>
+        <p class="hint">Paper: {{ $paperMm }}mm · Preview only until Print is clicked · Set printer density/darkness to maximum · Prefer “Actual size” / 100% scale</p>
     </div>
     @endunless
 
@@ -457,8 +463,8 @@
         </div>
     </div>
 
-    @if(($autoprint ?? false) && !($pdf ?? false))
-        <script>window.addEventListener('load', function () { window.print(); });</script>
-    @endif
+    @unless($pdf ?? false)
+        <script src="{{ asset('assets/pos-print.js') }}?v={{ filemtime(public_path('assets/pos-print.js')) }}" defer></script>
+    @endunless
 </body>
 </html>

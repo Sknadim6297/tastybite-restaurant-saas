@@ -61,7 +61,12 @@ class RestaurantPosOrder extends Model
 
     public function kot(): HasOne
     {
-        return $this->hasOne(RestaurantPosKot::class, 'pos_order_id');
+        return $this->hasOne(RestaurantPosKot::class, 'pos_order_id')->latestOfMany('kot_sequence');
+    }
+
+    public function kots(): HasMany
+    {
+        return $this->hasMany(RestaurantPosKot::class, 'pos_order_id')->orderBy('kot_sequence');
     }
 
     public function refunds(): HasMany

@@ -493,7 +493,10 @@ class InventoryController extends Controller
             'code' => ['required', 'string', 'max:24', 'alpha_dash', Rule::unique('inventory_locations')->where('restaurant_id', $owner->restaurant_id)],
             'description' => ['nullable', 'string', 'max:2000'],
         ]);
-        $location = InventoryLocation::create($data + ['restaurant_id' => $owner->restaurant_id]);
+        $location = InventoryLocation::create($data + [
+            'restaurant_id' => $owner->restaurant_id,
+            'location_kind' => 'store',
+        ]);
         $this->audit($owner, 'inventory_location_created', 'inventory_location', $location->id, ['code' => $location->code]);
 
         return back()->with('status', 'Stock location created.');

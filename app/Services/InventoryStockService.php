@@ -328,6 +328,7 @@ class InventoryStockService
             if ($existing) {
                 return;
             }
+            $when = $occurredAt ?? now()->toDateTimeString();
             $transferId = $table->insertGetId([
                 'restaurant_id' => $item->restaurant_id,
                 'inventory_item_id' => $item->id,
@@ -337,7 +338,7 @@ class InventoryStockService
                 'transfer_number' => 'TMP-'.Str::random(20),
                 'idempotency_key' => $idempotencyKey,
                 'quantity' => $amount->toScale(6, RoundingMode::HALF_UP)->__toString(),
-                'transferred_at' => $occurredAt ?? now(),
+                'transferred_at' => $when,
                 'notes' => $notes,
                 'created_at' => now(),
                 'updated_at' => now(),
@@ -345,6 +346,7 @@ class InventoryStockService
             $number = sprintf('TRF%06d', $transferId);
             $table->where('id', $transferId)->update(['transfer_number' => $number]);
             $balance = $this->lockBalance($item, $source);
+            $timeOptions = ['occurred_at' => $when];
             if ($item->track_batches || $item->track_expiry) {
                 $batches = InventoryItemBatch::query()->where('restaurant_id', $item->restaurant_id)
                     ->where('inventory_item_id', $item->id)->where('location_id', $source->id)
@@ -381,11 +383,11 @@ class InventoryStockService
                     $this->issue($actor, $item, $source, $take->__toString(), 'transfer_out', $idempotencyKey.':out:'.$batch->id, [
                         'batch_id' => $batch->id, 'source_type' => 'transfer', 'source_id' => $transferId,
                         'reference' => $number, 'notes' => $notes,
-                    ]);
+                    ] + $timeOptions);
                     $this->receive($actor, $item, $destination, $take->__toString(), (string) $batch->unit_cost, 'transfer_in', $idempotencyKey.':in:'.$batch->id, [
                         'batch_id' => $destinationBatch->id, 'source_type' => 'transfer', 'source_id' => $transferId,
                         'reference' => $number, 'notes' => $notes,
-                    ]);
+                    ] + $timeOptions);
                     $destinationBatch->increment('received_quantity', $take->toScale(6, RoundingMode::HALF_UP)->__toString());
                     $remaining = $remaining->minus($take);
                 }
@@ -395,19 +397,19 @@ class InventoryStockService
                 if ($remaining->isGreaterThan(0)) {
                     $this->issue($actor, $item, $source, $remaining->__toString(), 'transfer_out', $idempotencyKey.':out:unbatched', [
                         'source_type' => 'transfer', 'source_id' => $transferId, 'reference' => $number, 'notes' => $notes,
-                    ]);
+                    ] + $timeOptions);
                     $this->receive($actor, $item, $destination, $remaining->__toString(), (string) $balance->average_unit_cost, 'transfer_in', $idempotencyKey.':in:unbatched', [
                         'source_type' => 'transfer', 'source_id' => $transferId, 'reference' => $number, 'notes' => $notes,
-                    ]);
+                    ] + $timeOptions);
                 }
             } else {
                 $cost = BigDecimal::of((string) $balance->average_unit_cost);
                 $this->issue($actor, $item, $source, $amount->__toString(), 'transfer_out', $idempotencyKey.':out', [
                     'source_type' => 'transfer', 'source_id' => $transferId, 'reference' => $number, 'notes' => $notes,
-                ]);
+                ] + $timeOptions);
                 $this->receive($actor, $item, $destination, $amount->__toString(), $cost->__toString(), 'transfer_in', $idempotencyKey.':in', [
                     'source_type' => 'transfer', 'source_id' => $transferId, 'reference' => $number, 'notes' => $notes,
-                ]);
+                ] + $timeOptions);
             }
         });
     }

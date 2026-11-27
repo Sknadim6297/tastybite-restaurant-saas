@@ -22,7 +22,11 @@
         $breadcrumbSection = trim($__env->yieldContent('section', 'Dashboard'));
         $breadcrumbTitle = trim($__env->yieldContent('title', 'Dashboard'));
         $showBreadcrumbSection = strcasecmp($breadcrumbSection, $breadcrumbTitle) !== 0;
-        $breadcrumbSectionUrl = request()->routeIs('restaurant.tables.*') ? route('restaurant.tables.overview') : null;
+        $breadcrumbSectionUrl = request()->routeIs('restaurant.tables.*')
+            ? route('restaurant.tables.overview')
+            : (request()->routeIs('restaurant.kitchen-inventory.*')
+                ? route('restaurant.kitchen-inventory.kitchens.index')
+                : (request()->routeIs('restaurant.kitchen.*') ? route('restaurant.kitchen.index') : null));
         $isDashboard = request()->routeIs('restaurant.dashboard');
     @endphp
     <div class="admin-shell">
@@ -47,7 +51,21 @@
                         <a href="{{ route('restaurant.orders.reports') }}" @class(['sidebar-link', 'sidebar-sublink', 'is-active' => request()->routeIs('restaurant.orders.reports*')])><span class="nav-icon" aria-hidden="true"><i class="bi bi-bar-chart-line"></i></span><span>Order Reports</span></a>
                     </div>
                 </details>
-                <span class="sidebar-link is-disabled" aria-disabled="true"><span class="nav-icon" aria-hidden="true"><i class="bi bi-fire"></i></span><span>Kitchen / KOT</span><span class="nav-soon">Soon</span></span>
+                <a href="{{ route('restaurant.kitchen.index') }}" @class(['sidebar-link', 'is-active' => request()->routeIs('restaurant.kitchen.*')])><span class="nav-icon" aria-hidden="true"><i class="bi bi-fire"></i></span><span>Kitchen / KOT</span></a>
+                <details class="sidebar-menu-group" @if(request()->routeIs('restaurant.kitchen-inventory.*')) open @endif>
+                    <summary @class(['sidebar-link', 'is-active' => request()->routeIs('restaurant.kitchen-inventory.*')])><span class="nav-icon" aria-hidden="true"><i class="bi bi-basket"></i></span><span>Kitchen Inventory</span><span class="sidebar-menu-chevron" aria-hidden="true"><i class="bi bi-chevron-down"></i></span></summary>
+                    <div class="sidebar-menu-children">
+                        <a href="{{ route('restaurant.kitchen-inventory.kitchens.index') }}" @class(['sidebar-link', 'sidebar-sublink', 'is-active' => request()->routeIs('restaurant.kitchen-inventory.kitchens.*')])><span class="nav-icon" aria-hidden="true"><i class="bi bi-shop-window"></i></span><span>Kitchen Masters</span></a>
+                        <a href="{{ route('restaurant.kitchen-inventory.assignments.create') }}" @class(['sidebar-link', 'sidebar-sublink', 'is-active' => request()->routeIs('restaurant.kitchen-inventory.assignments.create', 'restaurant.kitchen-inventory.assignments.store')])><span class="nav-icon" aria-hidden="true"><i class="bi bi-box-arrow-right"></i></span><span>Stock Assignment</span></a>
+                        <a href="{{ route('restaurant.kitchen-inventory.balances.index') }}" @class(['sidebar-link', 'sidebar-sublink', 'is-active' => request()->routeIs('restaurant.kitchen-inventory.balances.*')])><span class="nav-icon" aria-hidden="true"><i class="bi bi-clipboard-data"></i></span><span>Kitchen Stock Balance</span></a>
+                        <a href="{{ route('restaurant.kitchen-inventory.assignments.index') }}" @class(['sidebar-link', 'sidebar-sublink', 'is-active' => request()->routeIs('restaurant.kitchen-inventory.assignments.index', 'restaurant.kitchen-inventory.assignments.show', 'restaurant.kitchen-inventory.assignments.slip', 'restaurant.kitchen-inventory.assignments.pdf', 'restaurant.kitchen-inventory.assignments.reverse')])><span class="nav-icon" aria-hidden="true"><i class="bi bi-clock-history"></i></span><span>Assignment History</span></a>
+                        <a href="{{ route('restaurant.kitchen-inventory.consumptions.create') }}" @class(['sidebar-link', 'sidebar-sublink', 'is-active' => request()->routeIs('restaurant.kitchen-inventory.consumptions.*')])><span class="nav-icon" aria-hidden="true"><i class="bi bi-fire"></i></span><span>Daily Consumption</span></a>
+                        <a href="{{ route('restaurant.kitchen-inventory.returns.create') }}" @class(['sidebar-link', 'sidebar-sublink', 'is-active' => request()->routeIs('restaurant.kitchen-inventory.returns.*')])><span class="nav-icon" aria-hidden="true"><i class="bi bi-box-arrow-in-left"></i></span><span>Stock Returns</span></a>
+                        <a href="{{ route('restaurant.kitchen-inventory.wastage.create') }}" @class(['sidebar-link', 'sidebar-sublink', 'is-active' => request()->routeIs('restaurant.kitchen-inventory.wastage.*')])><span class="nav-icon" aria-hidden="true"><i class="bi bi-trash"></i></span><span>Kitchen Wastage</span></a>
+                        <a href="{{ route('restaurant.kitchen-inventory.closings.create') }}" @class(['sidebar-link', 'sidebar-sublink', 'is-active' => request()->routeIs('restaurant.kitchen-inventory.closings.*')])><span class="nav-icon" aria-hidden="true"><i class="bi bi-journal-check"></i></span><span>Daily Stock Closing</span></a>
+                        <a href="{{ route('restaurant.kitchen-inventory.reports.index') }}" @class(['sidebar-link', 'sidebar-sublink', 'is-active' => request()->routeIs('restaurant.kitchen-inventory.reports.*')])><span class="nav-icon" aria-hidden="true"><i class="bi bi-bar-chart"></i></span><span>Kitchen Reports</span></a>
+                    </div>
+                </details>
                 <details class="sidebar-menu-group" @if(request()->routeIs('restaurant.tables.*')) open @endif>
                     <summary @class(['sidebar-link', 'is-active' => request()->routeIs('restaurant.tables.*')])><span class="nav-icon" aria-hidden="true"><i class="bi bi-table"></i></span><span>Table Management</span><span class="sidebar-menu-chevron" aria-hidden="true"><i class="bi bi-chevron-down"></i></span></summary>
                     <div class="sidebar-menu-children">
@@ -79,10 +97,15 @@
                         <summary @class(['sidebar-link', 'is-active' => request()->routeIs('restaurant.vendors.*')])><span class="nav-icon" aria-hidden="true"><i class="bi bi-truck"></i></span><span>Vendor Management</span><span class="sidebar-menu-chevron" aria-hidden="true"><i class="bi bi-chevron-down"></i></span></summary>
                         <div class="sidebar-menu-children">
                             <a href="{{ route('restaurant.vendors.overview') }}" class="sidebar-link sidebar-sublink @if(request()->routeIs('restaurant.vendors.overview')) is-active @endif"><span class="nav-icon" aria-hidden="true"><i class="bi bi-speedometer2"></i></span><span>Vendor Overview</span></a>
-                            <a href="{{ route('restaurant.vendors.index') }}" class="sidebar-link sidebar-sublink @if(request()->routeIs('restaurant.vendors.index', 'restaurant.vendors.show', 'restaurant.vendors.edit')) is-active @endif"><span class="nav-icon" aria-hidden="true"><i class="bi bi-people"></i></span><span>All Vendors</span></a>
+                            <a href="{{ route('restaurant.vendors.index') }}" class="sidebar-link sidebar-sublink @if(request()->routeIs('restaurant.vendors.index', 'restaurant.vendors.show', 'restaurant.vendors.edit')) is-active @endif"><span class="nav-icon" aria-hidden="true"><i class="bi bi-people"></i></span><span>Vendors</span></a>
                             <a href="{{ route('restaurant.vendors.create') }}" class="sidebar-link sidebar-sublink @if(request()->routeIs('restaurant.vendors.create')) is-active @endif"><span class="nav-icon" aria-hidden="true"><i class="bi bi-person-plus"></i></span><span>Add Vendor</span></a>
                             <a href="{{ route('restaurant.vendors.purchase-orders.index') }}" class="sidebar-link sidebar-sublink @if(request()->routeIs('restaurant.vendors.purchase-orders.*')) is-active @endif"><span class="nav-icon" aria-hidden="true"><i class="bi bi-clipboard"></i></span><span>Purchase Orders</span></a>
                             <a href="{{ route('restaurant.vendors.goods-received.index') }}" class="sidebar-link sidebar-sublink @if(request()->routeIs('restaurant.vendors.goods-received.*')) is-active @endif"><span class="nav-icon" aria-hidden="true"><i class="bi bi-box-seam"></i></span><span>Goods Received</span></a>
+                            <a href="{{ route('restaurant.vendors.bills.index') }}" class="sidebar-link sidebar-sublink @if(request()->routeIs('restaurant.vendors.bills.*')) is-active @endif"><span class="nav-icon" aria-hidden="true"><i class="bi bi-receipt"></i></span><span>Vendor Bills</span></a>
+                            <a href="{{ route('restaurant.vendors.payments.index') }}" class="sidebar-link sidebar-sublink @if(request()->routeIs('restaurant.vendors.payments.*')) is-active @endif"><span class="nav-icon" aria-hidden="true"><i class="bi bi-cash-coin"></i></span><span>Vendor Payments</span></a>
+                            <a href="{{ route('restaurant.vendors.outstanding.index') }}" class="sidebar-link sidebar-sublink @if(request()->routeIs('restaurant.vendors.outstanding.*')) is-active @endif"><span class="nav-icon" aria-hidden="true"><i class="bi bi-exclamation-circle"></i></span><span>Outstanding Dues</span></a>
+                            <a href="{{ route('restaurant.vendors.ledger.index') }}" class="sidebar-link sidebar-sublink @if(request()->routeIs('restaurant.vendors.ledger.*')) is-active @endif"><span class="nav-icon" aria-hidden="true"><i class="bi bi-journal-text"></i></span><span>Vendor Ledger</span></a>
+                            <a href="{{ route('restaurant.vendors.reports.index') }}" class="sidebar-link sidebar-sublink @if(request()->routeIs('restaurant.vendors.reports.*')) is-active @endif"><span class="nav-icon" aria-hidden="true"><i class="bi bi-bar-chart"></i></span><span>Vendor Reports</span></a>
                         </div>
                     </details>
                     <span class="sidebar-link is-disabled" aria-disabled="true"><span class="nav-icon" aria-hidden="true"><i class="bi bi-people"></i></span><span>Staff Management</span><span class="nav-soon">Soon</span></span>
@@ -195,6 +218,10 @@
     @if(request()->routeIs('restaurant.inventory.*'))
         <script src="{{ asset('assets/restaurant-workspace-tabs.js') }}?v={{ filemtime(public_path('assets/restaurant-workspace-tabs.js')) }}" defer></script>
     @endif
+    @if(request()->routeIs('restaurant.kitchen.*'))
+        <script src="{{ asset('assets/kitchen-board.js') }}?v={{ filemtime(public_path('assets/kitchen-board.js')) }}" defer></script>
+    @endif
+    @stack('scripts')
 </body>
 
 </html>

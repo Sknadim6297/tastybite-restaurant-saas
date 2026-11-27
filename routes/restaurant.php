@@ -4,6 +4,14 @@ use App\Http\Controllers\Restaurant\AuthController;
 use App\Http\Controllers\Restaurant\AnnouncementController;
 use App\Http\Controllers\Restaurant\DashboardController;
 use App\Http\Controllers\Restaurant\InventoryController;
+use App\Http\Controllers\Restaurant\KitchenController;
+use App\Http\Controllers\Restaurant\KitchenConsumptionController;
+use App\Http\Controllers\Restaurant\KitchenDailyClosingController;
+use App\Http\Controllers\Restaurant\KitchenDailyReportController;
+use App\Http\Controllers\Restaurant\KitchenMasterController;
+use App\Http\Controllers\Restaurant\KitchenStockAssignmentController;
+use App\Http\Controllers\Restaurant\KitchenStockReturnController;
+use App\Http\Controllers\Restaurant\KitchenWastageController;
 use App\Http\Controllers\Restaurant\MenuCategoryController;
 use App\Http\Controllers\Restaurant\MenuProductController;
 use App\Http\Controllers\Restaurant\PosController;
@@ -11,7 +19,12 @@ use App\Http\Controllers\Restaurant\RestaurantOrderController;
 use App\Http\Controllers\Restaurant\TableManagementController;
 use App\Http\Controllers\Restaurant\SubscriptionStatusController;
 use App\Http\Controllers\Restaurant\SupportTicketController;
+use App\Http\Controllers\Restaurant\VendorBillController;
 use App\Http\Controllers\Restaurant\VendorController;
+use App\Http\Controllers\Restaurant\VendorLedgerController;
+use App\Http\Controllers\Restaurant\VendorOutstandingController;
+use App\Http\Controllers\Restaurant\VendorPaymentController;
+use App\Http\Controllers\Restaurant\VendorReportController;
 use App\Http\Controllers\Restaurant\VendorGoodsReceiptController;
 use App\Http\Controllers\Restaurant\VendorPurchaseOrderController;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -152,6 +165,78 @@ Route::prefix('restaurant')->name('restaurant.')->middleware('restaurant.headers
                 Route::delete('/{product}', 'destroy')->whereNumber('product')->name('destroy');
             });
 
+        Route::prefix('kitchen')->name('kitchen.')
+            ->middleware(['restaurant.subscription', 'restaurant.feature:kitchen'])
+            ->controller(KitchenController::class)
+            ->group(function (): void {
+                Route::get('/', 'index')->name('index');
+                Route::get('/feed', 'feed')->name('feed');
+                Route::patch('/{kot}/status', 'updateStatus')->whereNumber('kot')->name('status');
+                Route::post('/items/{kotItem}/cancel', 'cancelItem')->whereNumber('kotItem')->name('items.cancel');
+            });
+
+        Route::prefix('kitchen-inventory')->name('kitchen-inventory.')
+            ->middleware('restaurant.subscription')
+            ->group(function (): void {
+                Route::controller(KitchenMasterController::class)->prefix('kitchens')->name('kitchens.')->group(function (): void {
+                    Route::get('/', 'index')->name('index');
+                    Route::get('/create', 'create')->name('create');
+                    Route::post('/', 'store')->name('store');
+                    Route::get('/{kitchen}/edit', 'edit')->whereNumber('kitchen')->name('edit');
+                    Route::put('/{kitchen}', 'update')->whereNumber('kitchen')->name('update');
+                    Route::delete('/{kitchen}', 'destroy')->whereNumber('kitchen')->name('destroy');
+                });
+
+                Route::controller(KitchenStockAssignmentController::class)->group(function (): void {
+                    Route::get('/assignments', 'index')->name('assignments.index');
+                    Route::get('/assignments/create', 'create')->name('assignments.create');
+                    Route::post('/assignments', 'store')->name('assignments.store');
+                    Route::get('/assignments/{assignment}', 'show')->whereNumber('assignment')->name('assignments.show');
+                    Route::get('/assignments/{assignment}/slip', 'slip')->whereNumber('assignment')->name('assignments.slip');
+                    Route::get('/assignments/{assignment}/pdf', 'pdf')->whereNumber('assignment')->name('assignments.pdf');
+                    Route::post('/assignments/{assignment}/reverse', 'reverse')->whereNumber('assignment')->name('assignments.reverse');
+                    Route::get('/balances', 'balances')->name('balances.index');
+                    Route::get('/available-stock', 'availableStock')->name('available-stock');
+                });
+
+                Route::controller(KitchenConsumptionController::class)->prefix('consumptions')->name('consumptions.')->group(function (): void {
+                    Route::get('/', 'index')->name('index');
+                    Route::get('/create', 'create')->name('create');
+                    Route::post('/', 'store')->name('store');
+                    Route::get('/{consumption}', 'show')->whereNumber('consumption')->name('show');
+                    Route::post('/{consumption}/reverse', 'reverse')->whereNumber('consumption')->name('reverse');
+                });
+
+                Route::controller(KitchenStockReturnController::class)->prefix('returns')->name('returns.')->group(function (): void {
+                    Route::get('/', 'index')->name('index');
+                    Route::get('/create', 'create')->name('create');
+                    Route::post('/', 'store')->name('store');
+                    Route::get('/{stockReturn}', 'show')->whereNumber('stockReturn')->name('show');
+                });
+
+                Route::controller(KitchenWastageController::class)->prefix('wastage')->name('wastage.')->group(function (): void {
+                    Route::get('/', 'index')->name('index');
+                    Route::get('/create', 'create')->name('create');
+                    Route::post('/', 'store')->name('store');
+                });
+
+                Route::controller(KitchenDailyClosingController::class)->prefix('closings')->name('closings.')->group(function (): void {
+                    Route::get('/', 'index')->name('index');
+                    Route::get('/create', 'create')->name('create');
+                    Route::post('/draft', 'storeDraft')->name('store-draft');
+                    Route::get('/{closing}', 'show')->whereNumber('closing')->name('show');
+                    Route::post('/{closing}/confirm', 'confirm')->whereNumber('closing')->name('confirm');
+                    Route::post('/{closing}/reopen', 'reopen')->whereNumber('closing')->name('reopen');
+                });
+
+                Route::controller(KitchenDailyReportController::class)->prefix('reports')->name('reports.')->group(function (): void {
+                    Route::get('/', 'index')->name('index');
+                    Route::get('/print', 'print')->name('print');
+                    Route::get('/pdf', 'pdf')->name('pdf');
+                    Route::get('/csv', 'csv')->name('csv');
+                });
+            });
+
         Route::prefix('orders')->name('orders.')
             ->middleware(['restaurant.subscription', 'restaurant.feature:pos'])
             ->controller(RestaurantOrderController::class)
@@ -166,6 +251,8 @@ Route::prefix('restaurant')->name('restaurant.')->middleware('restaurant.headers
                 Route::get('/{order}/receipt', 'receipt')->whereNumber('order')->name('receipt');
                 Route::get('/{order}/invoice/pdf', 'invoicePdf')->whereNumber('order')->name('invoice.pdf');
                 Route::get('/{order}/invoice', 'invoice')->whereNumber('order')->name('invoice');
+                Route::get('/{order}/kot/{kot}', 'showKot')->whereNumber('order')->whereNumber('kot')->name('kot.show');
+                Route::post('/{order}/kot/{kot}', 'reprintKot')->whereNumber('order')->whereNumber('kot')->name('kot.reprint-one');
                 Route::get('/{order}/kot', 'showKot')->whereNumber('order')->name('kot');
                 Route::post('/{order}/kot', 'reprintKot')->whereNumber('order')->name('kot.reprint');
                 Route::get('/{order}', 'show')->whereNumber('order')->name('show');
@@ -248,6 +335,60 @@ Route::prefix('restaurant')->name('restaurant.')->middleware('restaurant.headers
                 Route::post('/{purchaseOrder}', 'store')->whereNumber('purchaseOrder')->name('store');
                 Route::get('/receipt/{receipt}', 'show')->whereNumber('receipt')->name('show');
                 Route::post('/receipt/{receipt}/inventory', 'postInventory')->whereNumber('receipt')->name('inventory.post');
+            });
+
+        Route::prefix('vendors/bills')->name('vendors.bills.')
+            ->middleware('restaurant.subscription')
+            ->controller(VendorBillController::class)
+            ->group(function (): void {
+                Route::get('/', 'index')->name('index');
+                Route::get('/create', 'create')->name('create');
+                Route::post('/', 'store')->name('store');
+                Route::get('/{bill}/edit', 'edit')->whereNumber('bill')->name('edit');
+                Route::put('/{bill}', 'update')->whereNumber('bill')->name('update');
+                Route::post('/{bill}/post', 'post')->whereNumber('bill')->name('post');
+                Route::post('/{bill}/cancel', 'cancel')->whereNumber('bill')->name('cancel');
+                Route::get('/{bill}', 'show')->whereNumber('bill')->name('show');
+            });
+
+        Route::prefix('vendors/payments')->name('vendors.payments.')
+            ->middleware('restaurant.subscription')
+            ->controller(VendorPaymentController::class)
+            ->group(function (): void {
+                Route::get('/', 'index')->name('index');
+                Route::get('/create', 'create')->name('create');
+                Route::post('/', 'store')->name('store');
+                Route::get('/{payment}/print', 'print')->whereNumber('payment')->name('print');
+                Route::get('/{payment}/pdf', 'pdf')->whereNumber('payment')->name('pdf');
+                Route::post('/{payment}/reverse', 'reverse')->whereNumber('payment')->name('reverse');
+                Route::get('/{payment}', 'show')->whereNumber('payment')->name('show');
+            });
+
+        Route::prefix('vendors/outstanding')->name('vendors.outstanding.')
+            ->middleware('restaurant.subscription')
+            ->controller(VendorOutstandingController::class)
+            ->group(function (): void {
+                Route::get('/', 'index')->name('index');
+            });
+
+        Route::prefix('vendors/ledger')->name('vendors.ledger.')
+            ->middleware('restaurant.subscription')
+            ->controller(VendorLedgerController::class)
+            ->group(function (): void {
+                Route::get('/', 'index')->name('index');
+                Route::get('/print', 'print')->name('print');
+                Route::get('/pdf', 'pdf')->name('pdf');
+                Route::get('/csv', 'csv')->name('csv');
+            });
+
+        Route::prefix('vendors/reports')->name('vendors.reports.')
+            ->middleware('restaurant.subscription')
+            ->controller(VendorReportController::class)
+            ->group(function (): void {
+                Route::get('/', 'index')->name('index');
+                Route::get('/print', 'print')->name('print');
+                Route::get('/pdf', 'pdf')->name('pdf');
+                Route::get('/csv', 'csv')->name('csv');
             });
 
         Route::get('/support', [SupportTicketController::class, 'index'])->name('support.index');

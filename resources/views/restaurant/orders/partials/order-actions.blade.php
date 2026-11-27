@@ -10,7 +10,7 @@
     @if($invoice)
         <a class="button button-secondary" href="{{ route('restaurant.orders.invoice', $order) }}" target="_blank" rel="noopener">View Invoice</a>
         <a class="button button-secondary" href="{{ route('restaurant.orders.invoice.pdf', $order) }}">Download Invoice</a>
-        <a class="button button-secondary" href="{{ route('restaurant.orders.invoice', ['order' => $order, 'print' => 1]) }}" target="_blank" rel="noopener">Print Invoice</a>
+        <a class="button button-secondary" href="{{ route('restaurant.orders.invoice', $order) }}" target="_blank" rel="noopener">Print Invoice</a>
         @if($order->status !== 'cancelled')
             <form method="POST" action="{{ route('restaurant.orders.kot.reprint', $order) }}">
                 @csrf

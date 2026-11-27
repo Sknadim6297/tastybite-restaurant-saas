@@ -4,15 +4,17 @@ namespace App\Http\Controllers\Restaurant;
 
 use App\Http\Controllers\Controller;
 use App\Models\RestaurantAuditLog;
+use App\Models\RestaurantPosKot;
 use App\Models\RestaurantPosOrder;
 use App\Models\RestaurantPosOrderStatusHistory;
 use App\Models\RestaurantPosRefund;
-use App\Services\PosTicketService;
 use App\Models\RestaurantTable;
 use App\Models\RestaurantTableOccupancy;
 use App\Models\RestaurantTableStatusHistory;
 use App\Models\SuperAdmin;
 use App\Models\User;
+use App\Services\KitchenTicketService;
+use App\Services\PosTicketService;
 use App\Services\RestaurantAccessContext;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\CarbonImmutable;
@@ -183,12 +185,14 @@ class RestaurantOrderController extends Controller
 
     public function receipt(int $order): View
     {
-        return $this->billView($order, false);
+        return $this->billView($order);
     }
 
     public function invoice(Request $request, int $order): View
     {
-        return $this->billView($order, $request->boolean('print'));
+        // ?print=1 is accepted for backward-compatible links but never auto-prints.
+        // Preview opens first; staff click Print in the toolbar.
+        return $this->billView($order);
     }
 
     public function invoicePdf(int $order): BaseResponse
@@ -203,41 +207,62 @@ class RestaurantOrderController extends Controller
             'restaurant' => $sale->restaurant,
             'order' => $sale,
             'pdf' => true,
-            'autoprint' => false,
         ])->setPaper([0, 0, $widthPt, 841.89], 'portrait')
             ->download($sale->invoice->invoice_number.'.pdf');
     }
 
-    public function showKot(Request $request, int $order): View
+    public function showKot(Request $request, int $order, ?int $kot = null): View
     {
         $sale = $this->billOrder($order);
-        abort_unless($sale->kot, 404);
+        $ticket = $kot
+            ? $sale->kots()->whereKey($kot)->firstOrFail()
+            : $sale->kot;
+        abort_unless($ticket, 404);
 
+        // ?print=1 is accepted for backward-compatible links but never auto-prints.
         return view('pos.kot', [
             'restaurant' => $sale->restaurant,
             'order' => $sale,
-            'kot' => $sale->kot,
-            'autoprint' => $request->boolean('print'),
+            'kot' => $ticket,
         ]);
     }
 
-    public function reprintKot(int $order): RedirectResponse
+    public function reprintKot(int $order, ?int $kot = null): RedirectResponse
     {
         $owner = $this->owner();
-        DB::transaction(function () use ($owner, $order): void {
+        $ticketId = null;
+        DB::transaction(function () use ($owner, $order, $kot, &$ticketId): void {
             abort_unless(DB::table('restaurants')->where('id', $owner->restaurant_id)->lockForUpdate()->exists(), 404);
             $sale = RestaurantPosOrder::query()->where('restaurant_id', $owner->restaurant_id)
-                ->where('status', '!=', 'draft')
                 ->lockForUpdate()
                 ->findOrFail($order);
             abort_if($sale->status === 'cancelled', 409, 'Cancelled orders do not have a kitchen ticket to reprint.');
-            app(PosTicketService::class)->issue($owner, $sale, false);
+            $tickets = app(PosTicketService::class);
+            if ($kot) {
+                $ticket = RestaurantPosKot::query()
+                    ->where('restaurant_id', $owner->restaurant_id)
+                    ->where('pos_order_id', $sale->id)
+                    ->lockForUpdate()
+                    ->findOrFail($kot);
+                $ticket = $tickets->reprint($owner, $ticket);
+            } else {
+                $latest = RestaurantPosKot::query()
+                    ->where('restaurant_id', $owner->restaurant_id)
+                    ->where('pos_order_id', $sale->id)
+                    ->orderByDesc('kot_sequence')
+                    ->lockForUpdate()
+                    ->first();
+                $ticket = $latest
+                    ? $tickets->reprint($owner, $latest)
+                    : $tickets->issue($owner, $sale->load('items'), true);
+            }
+            $ticketId = $ticket->id;
         });
 
-        return redirect()->route('restaurant.orders.kot', ['order' => $order, 'print' => 1]);
+        return redirect()->route('restaurant.orders.kot.show', ['order' => $order, 'kot' => $ticketId]);
     }
 
-    private function billView(int $order, bool $autoprint): View
+    private function billView(int $order): View
     {
         $sale = $this->billOrder($order);
 
@@ -245,7 +270,6 @@ class RestaurantOrderController extends Controller
             'restaurant' => $sale->restaurant,
             'order' => $sale,
             'pdf' => false,
-            'autoprint' => $autoprint,
         ]);
     }
 
@@ -282,7 +306,7 @@ class RestaurantOrderController extends Controller
             abort_unless(in_array($data['status'], $transitions[$sale->fulfillment_status] ?? [], true), 422, 'That order status transition is not allowed.');
             $this->writeStatusHistory($sale, $owner, $previousStatus, $data['status'], $data['reason'] ?? null);
             $sale->update(['fulfillment_status' => $data['status'], 'updated_by' => $owner->id]);
-            if ($data['status'] === 'completed' && $sale->table_id) {
+            if (in_array($data['status'], ['served', 'completed'], true) && $sale->table_id) {
                 $this->releaseDiningTable($owner->id, $sale);
             }
             $this->audit($owner, 'order_status_changed', $sale, [
@@ -579,6 +603,10 @@ class RestaurantOrderController extends Controller
 
     private function releaseDiningTable(int $actorId, RestaurantPosOrder $sale): void
     {
+        // Do not release on payment. Require kitchen tickets to be terminal.
+        if (! app(KitchenTicketService::class)->allStandardKotsTerminal($sale)) {
+            return;
+        }
         $occupancies = RestaurantTableOccupancy::where('restaurant_id', $sale->restaurant_id)
             ->where('pos_order_id', $sale->id)->whereNull('ended_at')->orderBy('table_id')->lockForUpdate()->get();
         if ($occupancies->isEmpty()) {

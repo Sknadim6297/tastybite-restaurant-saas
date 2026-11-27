@@ -12,10 +12,20 @@
     <section class="summary-row report-summary" aria-label="Vendor summary">
         <article class="summary-tile"><span>Total vendors</span><strong>{{ number_format($totalVendors) }}</strong></article>
         <article class="summary-tile"><span>Active vendors</span><strong>{{ number_format($activeVendors) }}</strong></article>
-        <article class="summary-tile"><span>Posted purchases</span><strong>INR {{ number_format((float) $totalPurchases, 2) }}</strong></article>
+        <article class="summary-tile"><span>Confirmed bills</span><strong>{{ number_format($confirmedBillsCount) }}</strong></article>
+        <article class="summary-tile"><span>Total payable billed</span><strong>INR {{ number_format((float) $totalPurchases, 2) }}</strong></article>
+        <article class="summary-tile"><span>Total paid</span><strong>INR {{ $totalPaid }}</strong></article>
         <article class="summary-tile"><span>Outstanding payables</span><strong>INR {{ $outstandingPayables }}</strong></article>
-        <article class="summary-tile"><span>Payments this month</span><strong>INR {{ $paymentsThisMonth }}</strong></article>
         <article class="summary-tile"><span>Overdue vendor bills</span><strong>INR {{ $overdueAmount }}</strong></article>
+    </section>
+
+    <section class="summary-row report-summary" aria-label="Aging buckets">
+        <article class="summary-tile"><span>Not yet due</span><strong>INR {{ $money::formatCents($aging['not_due']) }}</strong></article>
+        <article class="summary-tile"><span>1–30 overdue</span><strong>INR {{ $money::formatCents($aging['days_1_30']) }}</strong></article>
+        <article class="summary-tile"><span>31–60 overdue</span><strong>INR {{ $money::formatCents($aging['days_31_60']) }}</strong></article>
+        <article class="summary-tile"><span>61–90 overdue</span><strong>INR {{ $money::formatCents($aging['days_61_90']) }}</strong></article>
+        <article class="summary-tile"><span>90+ overdue</span><strong>INR {{ $money::formatCents($aging['days_90_plus']) }}</strong></article>
+        <article class="summary-tile"><span>Payments this month</span><strong>INR {{ $paymentsThisMonth }}</strong></article>
     </section>
 
     <div class="report-grid">
@@ -55,6 +65,20 @@
             </tbody></table></div>
         </section>
     </div>
+
+    <div class="section-heading"><div><h2>Upcoming payment dues</h2></div></div>
+    <div class="table-shell"><table class="data-table"><thead><tr><th>Bill</th><th>Vendor</th><th>Due</th><th>Outstanding</th></tr></thead><tbody>
+        @forelse($upcomingDues as $bill)
+            <tr>
+                <td><a class="table-primary-link" href="{{ route('restaurant.vendors.bills.show', $bill) }}">{{ $bill->bill_number }}</a></td>
+                <td>{{ $bill->vendor?->name }}</td>
+                <td>{{ $bill->due_date?->format('M j, Y') }}</td>
+                <td>INR {{ $money::formatCents(app(\App\Services\VendorAccountingService::class)->billOutstandingCents($bill)) }}</td>
+            </tr>
+        @empty
+            <tr><td colspan="4"><div class="empty-state"><p>No upcoming dues in the next 14 days.</p></div></td></tr>
+        @endforelse
+    </tbody></table></div>
 
     <div class="section-heading"><div><h2>Recent goods receipts</h2></div></div>
     <div class="table-shell"><table class="data-table"><thead><tr><th>GRN</th><th>Purchase order</th><th>Vendor</th><th>Received</th><th>Received by</th></tr></thead><tbody>

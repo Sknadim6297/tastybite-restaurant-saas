@@ -4,7 +4,7 @@
 @section('section', 'Vendor Management')
 
 @section('content')
-    <div class="page-heading"><div><span class="eyebrow">{{ $receipt->grn_number }}</span><h1>Goods receipt</h1><p>{{ $receipt->vendor->name }} · Received {{ $receipt->received_date->format('M j, Y') }}</p></div><a class="button button-secondary" href="{{ route('restaurant.vendors.purchase-orders.show', $receipt->purchaseOrder) }}">View purchase order</a></div>
+    <div class="page-heading"><div><span class="eyebrow">{{ $receipt->grn_number }}</span><h1>Goods receipt</h1><p>{{ $receipt->vendor->name }} · Received {{ $receipt->received_date->format('M j, Y') }}</p></div><div class="toolbar-actions"><a class="button button-secondary" href="{{ route('restaurant.vendors.purchase-orders.show', $receipt->purchaseOrder) }}">View purchase order</a><a class="button button-primary" href="{{ route('restaurant.vendors.bills.create', ['goods_receipt_id' => $receipt->id, 'vendor_id' => $receipt->vendor_id]) }}">Create vendor bill</a></div></div>
     @if(session('status'))<div class="notice-card" role="status">{{ session('status') }}</div>@endif
     @if($pendingInventory->isNotEmpty() || $unmappedInventory->isNotEmpty())
         <section class="notice-card"><strong>Inventory posting is pending</strong><p>Map each accepted purchase line explicitly, and provide batch details for tracked items before posting inventory.</p>

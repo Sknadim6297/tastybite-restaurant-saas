@@ -382,14 +382,24 @@
               @php
                 $tableReserved = $table->reservations->isNotEmpty();
                 $tableStatus = $tableReserved ? 'reserved' : ($table->status === 'occupied' ? 'occupied' : 'available');
+                $activeOrder = $table->activeOccupancy?->posOrder;
+                $resumeItems = $activeOrder?->items
+                    ? $activeOrder->items->map(fn ($item) => [
+                        'menu_item_id' => $item->menu_item_id,
+                        'name' => $item->item_name,
+                        'price' => (float) $item->unit_price,
+                        'quantity' => (int) $item->quantity,
+                        'instructions' => $item->special_instructions,
+                    ])->values()->all()
+                    : [];
               @endphp
-              <button class="pos-table-card" type="button" data-pos-table-card data-table-id="{{ $table->id }}" data-floor="{{ $table->floor_id }}" data-section="{{ $table->section_id }}" data-capacity="{{ $table->capacity }}" data-status="{{ $tableStatus }}" aria-pressed="false" @disabled($tableReserved)>
+              <button class="pos-table-card" type="button" data-pos-table-card data-table-id="{{ $table->id }}" data-floor="{{ $table->floor_id }}" data-section="{{ $table->section_id }}" data-capacity="{{ $table->capacity }}" data-status="{{ $tableStatus }}" data-active-order-id="{{ $activeOrder?->id }}" data-active-order-number="{{ $activeOrder?->order_number }}" data-active-order-items='@json($resumeItems)' aria-pressed="false" @disabled($tableReserved)>
                 <span class="pos-table-card-top">
                   <strong>Table {{ $table->table_number }}</strong>
                   <span class="pos-table-status" data-table-status-label>{{ ucfirst($tableStatus) }}</span>
                 </span>
                 <span class="pos-table-card-capacity"><i class="bi bi-people" aria-hidden="true"></i> {{ $table->capacity }} seats</span>
-                @if($table->activeOccupancy?->group_id)<span class="pos-table-card-note">Combined party</span>@elseif($table->status === 'occupied')<span class="pos-table-card-note">Seated party</span>@endif
+                @if($table->activeOccupancy?->group_id)<span class="pos-table-card-note">Combined party</span>@elseif($activeOrder)<span class="pos-table-card-note">Active order · resume</span>@elseif($table->status === 'occupied')<span class="pos-table-card-note">Seated party</span>@endif
                 <i class="bi bi-check-circle-fill pos-table-card-check" aria-hidden="true"></i>
               </button>
             @endforeach
@@ -418,7 +428,8 @@
             <option value="">Choose a floor first</option>
             @foreach($posTables as $table)
               @php($tableReserved = $table->reservations->isNotEmpty())
-              <option value="{{ $table->id }}" data-floor="{{ $table->floor_id }}" data-section="{{ $table->section_id }}" data-capacity="{{ $table->capacity }}" data-status="{{ $tableReserved ? 'reserved' : ($table->status === 'occupied' ? 'occupied' : 'available') }}" @if($table->activeOccupancy?->group_id) data-group="{{ $table->activeOccupancy->group_id }}" @endif @disabled($tableReserved)>{{ $table->table_number }} · {{ $table->capacity }} seats · {{ $table->floor?->name }}{{ $table->section ? ' · '.$table->section->name : '' }}{{ $table->activeOccupancy?->group_id ? ' · combined party' : ($table->status === 'occupied' ? ' · seated party' : '') }}</option>
+              @php($activeOrder = $table->activeOccupancy?->posOrder)
+              <option value="{{ $table->id }}" data-floor="{{ $table->floor_id }}" data-section="{{ $table->section_id }}" data-capacity="{{ $table->capacity }}" data-status="{{ $tableReserved ? 'reserved' : ($table->status === 'occupied' ? 'occupied' : 'available') }}" data-active-order-id="{{ $activeOrder?->id }}" @if($table->activeOccupancy?->group_id) data-group="{{ $table->activeOccupancy->group_id }}" @endif @disabled($tableReserved)>{{ $table->table_number }} · {{ $table->capacity }} seats · {{ $table->floor?->name }}{{ $table->section ? ' · '.$table->section->name : '' }}{{ $table->activeOccupancy?->group_id ? ' · combined party' : ($activeOrder ? ' · active order' : ($table->status === 'occupied' ? ' · seated party' : '')) }}</option>
             @endforeach
           </select>
         </div>

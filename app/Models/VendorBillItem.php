@@ -8,8 +8,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class VendorBillItem extends Model
 {
     protected $fillable = [
-        'restaurant_id', 'vendor_bill_id', 'item_name', 'quantity', 'unit',
-        'unit_price', 'discount_amount', 'tax_rate', 'tax_amount', 'line_total',
+        'restaurant_id', 'vendor_bill_id', 'goods_receipt_item_id', 'purchase_order_item_id',
+        'item_name', 'quantity', 'unit', 'unit_price', 'discount_amount', 'tax_rate',
+        'tax_amount', 'line_total',
     ];
 
     protected function casts(): array

@@ -3256,3 +3256,173 @@
         overflow-wrap: anywhere;
     }
 }
+
+/* Kitchen display */
+.kitchen-live-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 999px;
+    background: rgba(34, 197, 94, 0.12);
+    color: #166534;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+.kitchen-kpi-grid {
+    margin-bottom: 18px;
+}
+.kitchen-kpi-card {
+    text-decoration: none;
+    color: inherit;
+    transition: border-color 0.15s ease, transform 0.15s ease;
+}
+.kitchen-kpi-card.is-active,
+.kitchen-kpi-card:hover {
+    border-color: #ea580c;
+}
+.kitchen-filter-bar {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 18px;
+    align-items: end;
+}
+.kitchen-board {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 16px;
+}
+.kitchen-ticket {
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 16px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+.kitchen-ticket.kitchen-status-pending { border-left: 4px solid #f59e0b; }
+.kitchen-ticket.kitchen-status-accepted { border-left: 4px solid #3b82f6; }
+.kitchen-ticket.kitchen-status-preparing { border-left: 4px solid #ea580c; }
+.kitchen-ticket.kitchen-status-ready { border-left: 4px solid #16a34a; }
+.kitchen-ticket.kitchen-status-served,
+.kitchen-ticket.kitchen-status-dispatched { border-left: 4px solid #64748b; }
+.kitchen-ticket.kitchen-status-cancelled { border-left: 4px solid #dc2626; opacity: 0.85; }
+.kitchen-ticket.is-void {
+    border-color: #fecaca;
+    background: #fff7f7;
+}
+.kitchen-ticket.is-additional {
+    box-shadow: inset 0 0 0 1px #fdba74;
+}
+.kitchen-void-pill,
+.kitchen-add-pill {
+    background: #fee2e2 !important;
+    border-color: #fecaca !important;
+    color: #b91c1c;
+    font-weight: 700;
+}
+.kitchen-add-pill {
+    background: #ffedd5 !important;
+    border-color: #fdba74 !important;
+    color: #c2410c;
+}
+.kitchen-item-list li.is-void-line {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+}
+.kitchen-item-list li.is-partial-cancel {
+    background: #fff7ed;
+}
+.kitchen-cancelled-note {
+    display: inline-block;
+    margin-left: 6px;
+    color: #b91c1c;
+    font-size: 0.78rem;
+}
+.kitchen-cancel-item-btn {
+    grid-column: 1 / -1;
+    justify-self: start;
+    margin-top: 4px;
+    padding: 4px 10px;
+    font-size: 0.78rem;
+}
+.kitchen-ticket-header {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    align-items: flex-start;
+}
+.kitchen-ticket-number {
+    display: block;
+    font-size: 1.1rem;
+}
+.kitchen-ticket-order {
+    color: #64748b;
+    font-size: 0.85rem;
+}
+.kitchen-ticket-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    color: #475569;
+    font-size: 0.82rem;
+}
+.kitchen-ticket-meta span {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 999px;
+    padding: 4px 8px;
+}
+.kitchen-pay-pill {
+    text-transform: capitalize;
+}
+.kitchen-item-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 8px;
+}
+.kitchen-item-list li {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4px 8px;
+    padding: 8px 10px;
+    background: #f8fafc;
+    border-radius: 10px;
+}
+.kitchen-item-list em {
+    grid-column: 2;
+    color: #b45309;
+    font-style: normal;
+    font-size: 0.85rem;
+}
+.kitchen-ticket-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: auto;
+}
+.kitchen-ticket-actions form {
+    margin: 0;
+}
+.kitchen-empty {
+    grid-column: 1 / -1;
+}
+@media (max-width: 900px) {
+    .kitchen-filter-bar {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+@media (max-width: 640px) {
+    .kitchen-filter-bar,
+    .kitchen-board {
+        grid-template-columns: 1fr;
+    }
+    .kitchen-ticket-actions .button {
+        width: 100%;
+    }
+}

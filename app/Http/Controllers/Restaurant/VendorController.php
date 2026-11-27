@@ -66,16 +66,30 @@ class VendorController extends Controller
             'outstanding' => $balances[$vendor->id] ?? 0,
         ])->sortByDesc('purchase_total')->take(5)->values();
 
+        $confirmedBillsCount = VendorBill::query()->where('restaurant_id', $restaurantId)
+            ->whereNotNull('posted_at')->whereNotIn('status', ['draft', 'cancelled'])->count();
+        $upcomingDues = VendorBill::query()->with('vendor')
+            ->where('restaurant_id', $restaurantId)->whereNotNull('posted_at')
+            ->whereNotNull('due_date')->whereDate('due_date', '>=', today())
+            ->whereDate('due_date', '<=', today()->addDays(14))
+            ->whereNotIn('status', ['draft', 'cancelled', 'paid'])
+            ->orderBy('due_date')->limit(8)->get()
+            ->filter(fn (VendorBill $bill): bool => $this->accounting->billOutstandingCents($bill) > 0);
+
         return view('restaurant.vendors.overview', [
             'user' => $owner,
             'restaurant' => $owner->restaurant,
             'totalVendors' => $vendorQuery->count(),
             'activeVendors' => $owner->restaurant->vendors()->where('status', 'active')->count(),
+            'confirmedBillsCount' => $confirmedBillsCount,
             'totalPurchases' => (string) $totalPurchases,
+            'totalPaid' => VendorAccountingService::formatCents($this->accounting->totalPaidCents($restaurantId)),
             'outstandingPayables' => VendorAccountingService::formatCents($outstandingCents),
             'paymentsThisMonth' => VendorAccountingService::formatCents($this->accounting->billPaymentsThisMonthCents($restaurantId)),
             'overdueBills' => $overdueBills->filter(fn (VendorBill $bill): bool => $this->accounting->billOutstandingCents($bill) > 0)->take(5),
             'overdueAmount' => VendorAccountingService::formatCents($overdueCents),
+            'aging' => $this->accounting->agingBucketsCents($restaurantId),
+            'upcomingDues' => $upcomingDues,
             'recentOrders' => VendorPurchaseOrder::query()->with('vendor')->where('restaurant_id', $restaurantId)->latest('order_date')->limit(5)->get(),
             'recentPayments' => VendorPayment::query()->with('vendor')->where('restaurant_id', $restaurantId)->latest('payment_date')->limit(5)->get(),
             'recentReceipts' => VendorGoodsReceipt::query()->with(['vendor', 'purchaseOrder'])->where('restaurant_id', $restaurantId)->latest('received_date')->limit(5)->get(),

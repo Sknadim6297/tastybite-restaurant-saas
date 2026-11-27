@@ -18,7 +18,7 @@
     </style>
 </head>
 <body>
-    <button class="print-action" type="button" onclick="window.print()">Print receipt</button>
+    <button class="print-action" type="button" data-print-trigger>Print receipt</button>
     <main class="receipt">
         <header class="center"><h1>{{ $restaurant->name }}</h1>@if($restaurant->address)<p>{{ $restaurant->address }}</p>@endif @if($restaurant->phone)<p>{{ $restaurant->phone }}</p>@endif</header>
         <hr class="rule">
@@ -40,5 +40,6 @@
         @if($order->notes)<p><strong>Notes:</strong> {{ $order->notes }}</p>@endif
         <hr class="rule"><p class="center muted">Thank you for dining with us.</p>
     </main>
+    <script src="{{ asset('assets/pos-print.js') }}?v={{ filemtime(public_path('assets/pos-print.js')) }}" defer></script>
 </body>
 </html>

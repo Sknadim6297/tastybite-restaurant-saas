@@ -172,6 +172,10 @@ class RestaurantDashboardAccessService
             return in_array($method, ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'], true);
         }
 
+        if (str_starts_with($routeName, 'restaurant.kitchen.')) {
+            return in_array($method, ['GET', 'HEAD'], true);
+        }
+
         return in_array($method, ['GET', 'HEAD'], true)
             && (
                 str_starts_with($routeName, 'restaurant.inventory.')

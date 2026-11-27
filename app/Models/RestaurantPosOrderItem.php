@@ -27,4 +27,9 @@ class RestaurantPosOrderItem extends Model
     {
         return $this->belongsTo(RestaurantMenuItem::class, 'menu_item_id');
     }
+
+    public function kotItems(): HasMany
+    {
+        return $this->hasMany(RestaurantPosKotItem::class, 'pos_order_item_id');
+    }
 }

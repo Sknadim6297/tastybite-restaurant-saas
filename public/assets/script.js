@@ -600,6 +600,35 @@ document.querySelector("[data-close-table-picker]")?.addEventListener("click", c
 
 confirmTableSelectionButton?.addEventListener("click", () => {
     if (confirmTableSelectionButton.disabled) return;
+    const selectedCard = posTableCards.find(card => card.dataset.tableId === posTable?.value);
+    const activeOrderId = selectedCard?.dataset.activeOrderId || posTable?.selectedOptions[0]?.dataset.activeOrderId || "";
+    if (activeOrderId) {
+        let items = [];
+        try {
+            items = JSON.parse(selectedCard?.dataset.activeOrderItems || "[]");
+        } catch (_) {
+            items = [];
+        }
+        if (cart.size > 0 && !window.confirm("This table already has an active order. Resume it and replace the current cart?")) {
+            return;
+        }
+        cart.clear();
+        items.forEach(item => {
+            if (!item.menu_item_id) return;
+            cart.set(Number(item.menu_item_id), {
+                id: Number(item.menu_item_id),
+                name: item.name,
+                price: Number(item.price) || 0,
+                qty: Number(item.quantity) || 1,
+                img: "",
+                instructions: item.instructions || ""
+            });
+        });
+        resumedOrderId = Number(activeOrderId);
+        rotateCheckoutKey({ clearReference: false });
+        activeOrderReference = selectedCard?.dataset.activeOrderNumber || "";
+        renderCart();
+    }
     captureCommittedTableSelection();
     closeTablePicker();
 });
@@ -812,10 +841,12 @@ function freshIdempotencyKey() {
     return globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-function rotateCheckoutKey() {
+function rotateCheckoutKey(options = {}) {
     const keyField = document.querySelector('#completeSaleForm input[name="idempotency_key"]');
     if (keyField) keyField.value = freshIdempotencyKey();
-    activeOrderReference = "";
+    if (options.clearReference !== false) {
+        activeOrderReference = "";
+    }
 }
 
 function cartItemsPayload() {
@@ -992,7 +1023,13 @@ async function printKitchenTicket() {
         payload.idempotency_key = document.querySelector('#completeSaleForm input[name="idempotency_key"]')?.value || payload.idempotency_key;
         const result = await heldBillsRequest(button.dataset.kotUrl, "POST", payload);
         resumedOrderId = result.order_id;
+        // Rotate submission key so the next additional-item KOT is a new ticket,
+        // while keeping the same unpaid order open for further rounds / billing.
+        rotateCheckoutKey({ clearReference: false });
         activeOrderReference = result.order_number || "";
+        if (document.getElementById("posResumedOrderId")) {
+            document.getElementById("posResumedOrderId").value = String(resumedOrderId);
+        }
         window.open(result.print_url, "pos-kot", "noopener");
     } catch (error) {
         window.alert(error.message);
