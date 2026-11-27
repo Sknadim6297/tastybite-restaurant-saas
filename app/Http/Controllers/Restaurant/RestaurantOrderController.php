@@ -196,12 +196,15 @@ class RestaurantOrderController extends Controller
         $sale = $this->billOrder($order);
         abort_unless($sale->invoice, 404);
 
+        $paperMm = $sale->restaurant->receiptPaperMm();
+        $widthPt = round(($paperMm / 25.4) * 72, 2);
+
         return Pdf::loadView('pos.pos_print', [
             'restaurant' => $sale->restaurant,
             'order' => $sale,
             'pdf' => true,
             'autoprint' => false,
-        ])->setPaper([0, 0, 226.77, 841.89], 'portrait')
+        ])->setPaper([0, 0, $widthPt, 841.89], 'portrait')
             ->download($sale->invoice->invoice_number.'.pdf');
     }
 

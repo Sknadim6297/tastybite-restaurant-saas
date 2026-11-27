@@ -22,6 +22,7 @@ class Restaurant extends Model
         'status',
         'approval_status',
         'logo_path',
+        'receipt_paper_mm',
     ];
 
     public function users(): HasMany
@@ -168,5 +169,15 @@ class Restaurant extends Model
             'restaurantId' => $this->getKey(),
             'filename' => basename($path),
         ]);
+    }
+
+    /**
+     * Thermal receipt paper width in millimeters (58 or 80).
+     */
+    public function receiptPaperMm(): int
+    {
+        $width = (int) ($this->receipt_paper_mm ?? 80);
+
+        return in_array($width, [58, 80], true) ? $width : 80;
     }
 }

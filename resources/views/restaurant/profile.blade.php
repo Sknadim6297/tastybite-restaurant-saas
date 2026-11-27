@@ -39,6 +39,15 @@
                     </div>
                     @error('remove_logo')<span class="field-error">{{ $message }}</span>@enderror
                 </div>
+                <div class="form-field">
+                    <label for="receipt-paper-mm">Thermal receipt paper size</label>
+                    <select id="receipt-paper-mm" name="receipt_paper_mm" required>
+                        <option value="80" @selected((int) old('receipt_paper_mm', $restaurant->receiptPaperMm()) === 80)>80 mm (recommended)</option>
+                        <option value="58" @selected((int) old('receipt_paper_mm', $restaurant->receiptPaperMm()) === 58)>58 mm</option>
+                    </select>
+                    <span class="field-hint">Used for POS invoice printing and PDF width. Match your physical printer roll.</span>
+                    @error('receipt_paper_mm')<span class="field-error">{{ $message }}</span>@enderror
+                </div>
                 <button class="button button-primary" type="submit">Save branding</button>
             </form>
             <script src="{{ asset('assets/restaurant-branding.js') }}" defer></script>

@@ -142,6 +142,74 @@ class PosBillingWorkflowTest extends TestCase
             ->assertDontSee('99 New Street');
     }
 
+    public function test_thermal_receipt_uses_configured_paper_size_and_high_contrast_layout(): void
+    {
+        $shortItem = $this->createMenuItem('Tea', '100.00');
+        $longItem = $this->createMenuItem(
+            'Extra Spicy Paneer Butter Masala with Butter Naan Combo Special',
+            '999.99',
+        );
+
+        $cashSale = $this->postJson(route('pos.orders.store'), [
+            'idempotency_key' => 'thermal-cash',
+            'items_json' => json_encode([
+                ['menu_item_id' => $shortItem->id, 'quantity' => 2],
+                ['menu_item_id' => $longItem->id, 'quantity' => 1],
+            ], JSON_THROW_ON_ERROR),
+            'discount_percent' => '0',
+            'order_type' => 'takeaway',
+            'payment_method' => 'cash',
+            'payment_verified' => '1',
+            'cash_received' => '1500.00',
+        ])->assertOk();
+
+        $this->restaurant->update(['receipt_paper_mm' => 58]);
+        $cashHtml = $this->get(route('restaurant.orders.invoice', [
+            'order' => $cashSale->json('order_id'),
+            'print' => 1,
+        ]))->assertOk()->getContent();
+
+        $this->assertStringContainsString('data-paper-mm="58"', $cashHtml);
+        $this->assertStringContainsString('size: 58mm auto', $cashHtml);
+        $this->assertStringContainsString('color: #000000', $cashHtml);
+        $this->assertStringContainsString('background: #ffffff', $cashHtml);
+        $this->assertStringContainsString('font-weight: 700', $cashHtml);
+        $this->assertStringContainsString('white-space: nowrap', $cashHtml);
+        $this->assertStringContainsString('class="item-name"', $cashHtml);
+        $this->assertStringContainsString('class="num"', $cashHtml);
+        $this->assertStringContainsString('CGST (2.5%)', $cashHtml);
+        $this->assertStringContainsString('SGST (2.5%)', $cashHtml);
+        $this->assertStringContainsString('GRAND TOTAL', $cashHtml);
+        $this->assertStringContainsString('>CASH<', $cashHtml);
+        $this->assertStringContainsString('Extra Spicy Paneer Butter Masala with Butter Naan Combo Special', $cashHtml);
+        $this->assertStringContainsString('₹999.99', $cashHtml);
+        $this->assertStringNotContainsString('☕', $cashHtml);
+        $this->assertStringNotContainsString('color: #111', $cashHtml);
+        $this->assertStringContainsString('opacity: 1 !important', $cashHtml);
+        $this->assertStringNotContainsString('opacity: 0', $cashHtml);
+
+        $this->restaurant->update(['receipt_paper_mm' => 80]);
+        $upiSale = $this->postJson(route('pos.orders.store'), $this->payload($shortItem, 'thermal-upi', 'upi'))
+            ->assertOk();
+        $upiHtml = $this->get(route('restaurant.orders.invoice', $upiSale->json('order_id')))
+            ->assertOk()
+            ->assertSee('data-paper-mm="80"', false)
+            ->assertSee('UPI', false)
+            ->assertSee('UTR-', false)
+            ->getContent();
+        $this->assertStringContainsString('size: 80mm auto', $upiHtml);
+
+        $overrideHtml = $this->get(route('restaurant.orders.invoice', [
+            'order' => $upiSale->json('order_id'),
+            'paper' => 58,
+        ]))->assertOk()->getContent();
+        $this->assertStringContainsString('data-paper-mm="58"', $overrideHtml);
+
+        $this->put(route('restaurant.profile.branding'), ['receipt_paper_mm' => 58])
+            ->assertRedirect(route('restaurant.profile'));
+        $this->assertSame(58, $this->restaurant->fresh()->receiptPaperMm());
+    }
+
     public function test_kot_reprint_does_not_create_another_ticket_and_hides_prices(): void
     {
         $product = $this->createMenuItem();
@@ -282,12 +350,12 @@ class PosBillingWorkflowTest extends TestCase
         return array_merge($payload, $overrides);
     }
 
-    private function createMenuItem(): RestaurantMenuItem
+    private function createMenuItem(string $name = 'Billing Dish', string $price = '100.00'): RestaurantMenuItem
     {
         return RestaurantMenuItem::create([
             'restaurant_id' => $this->restaurant->id,
-            'name' => 'Billing Dish',
-            'price' => '100.00',
+            'name' => $name,
+            'price' => $price,
             'food_type' => 'veg',
             'is_available' => true,
             'is_active' => true,

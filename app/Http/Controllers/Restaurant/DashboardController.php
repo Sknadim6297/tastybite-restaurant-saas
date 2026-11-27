@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password as PasswordRule;
 use Illuminate\View\View;
 use RuntimeException;
@@ -95,6 +96,7 @@ class DashboardController extends Controller
                 'dimensions:min_width=64,min_height=64,max_width=2048,max_height=2048',
             ],
             'remove_logo' => ['sometimes', 'boolean'],
+            'receipt_paper_mm' => ['nullable', Rule::in([58, 80])],
         ]);
         $restaurant = $user->restaurant;
         $image = $validated['logo'] ?? null;
@@ -108,16 +110,24 @@ class DashboardController extends Controller
             throw new RuntimeException('The restaurant logo could not be stored.');
         }
 
+        $updates = [];
+        if (array_key_exists('receipt_paper_mm', $validated) && $validated['receipt_paper_mm'] !== null) {
+            $updates['receipt_paper_mm'] = (int) $validated['receipt_paper_mm'];
+        }
         if ($newPath !== null || $removeLogo) {
-            $restaurant->update(['logo_path' => $newPath]);
+            $updates['logo_path'] = $newPath;
+        }
 
-            if ($oldPath) {
-                $this->deleteRestaurantLogo($oldPath, $restaurant->id);
-            }
+        if ($updates !== []) {
+            $restaurant->update($updates);
+        }
+
+        if (($newPath !== null || $removeLogo) && $oldPath) {
+            $this->deleteRestaurantLogo($oldPath, $restaurant->id);
         }
 
         return redirect()->route('restaurant.profile')
-            ->with('status', $newPath !== null || $removeLogo
+            ->with('status', $updates !== []
                 ? 'Restaurant branding updated successfully.'
                 : 'No branding changes were made.');
     }
