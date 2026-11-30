@@ -13,6 +13,7 @@ class RestaurantKitchen extends Model
         'name',
         'code',
         'description',
+        'responsible_person',
         'inventory_location_id',
         'status',
         'archived_at',

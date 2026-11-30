@@ -291,12 +291,8 @@ class KitchenDailyStockService
                 ->where('status', 'active')
                 ->findOrFail((int) $payload['inventory_item_id']);
 
-            $baseQuantity = $this->stock->convertQuantity(
-                (int) $actor->restaurant_id,
-                (string) $payload['quantity'],
-                (int) $payload['unit_id'],
-                (int) $item->base_unit_id,
-            );
+            $unitId = (int) $item->base_unit_id;
+            $baseQuantity = BigDecimal::of((string) $payload['quantity'])->toScale(6, RoundingMode::HALF_UP)->__toString();
             $available = $this->availableBaseQuantity($item, $location);
             if (BigDecimal::of($available)->isLessThan(BigDecimal::of($baseQuantity))) {
                 throw ValidationException::withMessages([
@@ -309,7 +305,7 @@ class KitchenDailyStockService
                 'kitchen_id' => $kitchen->id,
                 'location_id' => $location->id,
                 'inventory_item_id' => $item->id,
-                'unit_id' => (int) $payload['unit_id'],
+                'unit_id' => $unitId,
                 'batch_id' => $payload['batch_id'] ?? null,
                 'wastage_number' => 'TMP-'.Str::random(12),
                 'business_date' => $payload['business_date'],
@@ -815,9 +811,8 @@ class KitchenDailyStockService
         $seen = [];
         foreach (array_values($items) as $index => $row) {
             $itemId = (int) ($row['inventory_item_id'] ?? 0);
-            $unitId = (int) ($row['unit_id'] ?? 0);
-            if ($itemId <= 0 || $unitId <= 0) {
-                throw ValidationException::withMessages(["items.$index.inventory_item_id" => 'Each line needs an item and unit.']);
+            if ($itemId <= 0) {
+                throw ValidationException::withMessages(["items.$index.inventory_item_id" => 'Each line needs an item.']);
             }
             if (isset($seen[$itemId])) {
                 throw ValidationException::withMessages(["items.$index.inventory_item_id" => 'Duplicate items are not allowed. Combine quantities instead.']);
@@ -827,16 +822,12 @@ class KitchenDailyStockService
                 ->where('restaurant_id', $actor->restaurant_id)
                 ->where('status', 'active')
                 ->findOrFail($itemId);
+            $unitId = (int) $item->base_unit_id;
             $amount = BigDecimal::of((string) ($row['quantity'] ?? '0'));
             if ($amount->isLessThanOrEqualTo(0)) {
                 throw ValidationException::withMessages(["items.$index.quantity" => 'Quantity must be greater than zero.']);
             }
-            $base = $this->stock->convertQuantity(
-                (int) $actor->restaurant_id,
-                $amount->toScale(6, RoundingMode::HALF_UP)->__toString(),
-                $unitId,
-                (int) $item->base_unit_id,
-            );
+            $base = $amount->toScale(6, RoundingMode::HALF_UP)->__toString();
             $available = $this->availableBaseQuantity($item, $location);
             if (BigDecimal::of($available)->isLessThan(BigDecimal::of($base))) {
                 throw ValidationException::withMessages([

@@ -19,6 +19,7 @@ class KitchenStockAssignment extends Model
         'status',
         'idempotency_key',
         'notes',
+        'received_by',
         'created_by',
         'confirmed_by',
         'confirmed_at',

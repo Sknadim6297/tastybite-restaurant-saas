@@ -13,7 +13,9 @@ use App\Models\RestaurantAuditLog;
 use App\Models\RestaurantMenuItem;
 use App\Models\SuperAdmin;
 use App\Models\User;
+use App\Services\InventoryFixedUnitService;
 use App\Services\InventoryStockService;
+use App\Services\MainStoreLocationService;
 use App\Services\RestaurantAccessContext;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
@@ -21,6 +23,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -34,12 +37,18 @@ class InventoryController extends Controller
         'wastage', 'transfer_in', 'transfer_out', 'adjustment_in', 'adjustment_out', 'reversal',
     ];
 
-    public function __construct(private readonly InventoryStockService $stock) {}
+    public function __construct(
+        private readonly InventoryStockService $stock,
+        private readonly MainStoreLocationService $mainStore,
+        private readonly InventoryFixedUnitService $fixedUnits,
+    ) {}
 
     public function overview(): View
     {
         $owner = $this->owner();
         $restaurantId = (int) $owner->restaurant_id;
+        $this->mainStore->ensureMainStore($restaurantId);
+        $this->fixedUnits->ensureFixedUnits($restaurantId);
         $settings = DB::table('inventory_settings')->where('restaurant_id', $restaurantId)->first();
         $expiryWarningDays = (int) ($settings->expiry_warning_days ?? 30);
         $lowStockAlertsEnabled = (bool) ($settings->low_stock_alerts_enabled ?? true);
@@ -158,6 +167,7 @@ class InventoryController extends Controller
         ]);
         $restaurantId = (int) $owner->restaurant_id;
         $query = InventoryItem::query()->with(['category', 'baseUnit', 'balances.location'])
+            ->withExists('movements')
             ->where('restaurant_id', $restaurantId)
             ->when($filters['search'] ?? null, fn (Builder $builder, string $search) => $builder
                 ->where(fn (Builder $inner) => $inner->where('name', 'like', "%{$search}%")
@@ -187,6 +197,7 @@ class InventoryController extends Controller
             $item->average_unit_cost = $quantity->isGreaterThan(0)
                 ? $value->dividedBy($quantity, 6, RoundingMode::HALF_UP)->toScale(6, RoundingMode::HALF_UP)->__toString()
                 : '0.000000';
+            $item->can_delete = ! $item->movements_exists && ! $quantity->isGreaterThan(0);
         }
 
         return view('restaurant.inventory.items.index', [
@@ -259,6 +270,8 @@ class InventoryController extends Controller
     public function createItem(): View
     {
         $owner = $this->owner();
+        $this->mainStore->ensureMainStore((int) $owner->restaurant_id);
+        $this->fixedUnits->ensureFixedUnits((int) $owner->restaurant_id);
 
         return $this->itemForm($owner, new InventoryItem(['status' => 'active']));
     }
@@ -286,6 +299,7 @@ class InventoryController extends Controller
             'user' => $owner,
             'restaurant' => $owner->restaurant,
             'item' => $inventoryItem,
+            'canDelete' => $this->inventoryItemDeleteBlockers($owner, $inventoryItem) === [],
             'movements' => $inventoryItem->movements()->where('restaurant_id', $owner->restaurant_id)
                 ->with('location')->latest('occurred_at')->limit(12)->get(),
             'batches' => DB::table('inventory_item_batches as batch')
@@ -344,23 +358,50 @@ class InventoryController extends Controller
     {
         $owner = $this->owner();
         $model = InventoryItem::query()->where('restaurant_id', $owner->restaurant_id)->findOrFail($item);
-        if ($model->movements()->exists()) {
-            $model->update(['status' => 'inactive']);
-            $this->audit($owner, 'inventory_item_archived', 'inventory_item', $model->id, ['item_code' => $model->item_code]);
-        } else {
-            $model->update(['status' => 'inactive']);
+        $model->update(['status' => 'inactive']);
+        $this->audit($owner, 'inventory_item_archived', 'inventory_item', $model->id, ['item_code' => $model->item_code]);
+
+        return back()->with('status', 'Inventory item archived. Stock history has been retained.');
+    }
+
+    public function deleteItem(int $item): RedirectResponse
+    {
+        $owner = $this->owner();
+        $model = InventoryItem::query()->where('restaurant_id', $owner->restaurant_id)->findOrFail($item);
+        $blockers = $this->inventoryItemDeleteBlockers($owner, $model);
+        if ($blockers !== []) {
+            return back()
+                ->with('status', 'This item cannot be deleted: '.implode(' ', $blockers).' Archive it instead to hide it from day-to-day use.')
+                ->with('toast_type', 'warning');
         }
 
-        return back()->with('status', 'Inventory item archived; its stock history has been retained.');
+        $code = $model->item_code;
+        DB::transaction(function () use ($owner, $model): void {
+            DB::table('inventory_stock_balances')
+                ->where('restaurant_id', $owner->restaurant_id)
+                ->where('inventory_item_id', $model->id)
+                ->delete();
+            DB::table('inventory_item_batches')
+                ->where('restaurant_id', $owner->restaurant_id)
+                ->where('inventory_item_id', $model->id)
+                ->delete();
+            $model->delete();
+        });
+        $this->audit($owner, 'inventory_item_deleted', 'inventory_item', $item, ['item_code' => $code]);
+
+        return redirect()
+            ->route('restaurant.inventory.items.index')
+            ->with('status', "Inventory item {$code} deleted.");
     }
 
     public function categories(): View
     {
         $owner = $this->owner();
+        $this->fixedUnits->ensureFixedUnits((int) $owner->restaurant_id);
 
         return view('restaurant.inventory.manage', [
             'user' => $owner, 'restaurant' => $owner->restaurant, 'kind' => 'categories',
-            'title' => 'Item categories', 'records' => InventoryCategory::query()
+            'title' => 'Item Categories', 'records' => InventoryCategory::query()
                 ->where('restaurant_id', $owner->restaurant_id)->withCount('items')->orderBy('name')->paginate(20),
         ]);
     }
@@ -405,145 +446,155 @@ class InventoryController extends Controller
         return back()->with('status', 'Category deleted.');
     }
 
-    public function units(): View
+    public function units(): RedirectResponse
     {
         $owner = $this->owner();
-        $restaurantId = (int) $owner->restaurant_id;
+        $this->fixedUnits->ensureFixedUnits((int) $owner->restaurant_id);
 
-        return view('restaurant.inventory.manage', [
-            'user' => $owner, 'restaurant' => $owner->restaurant, 'kind' => 'units',
-            'title' => 'Units and conversions', 'records' => InventoryUnit::query()
-                ->where('restaurant_id', $restaurantId)->withCount('items')->orderBy('dimension')->orderBy('name')->paginate(30),
-            'conversions' => DB::table('inventory_unit_conversions as conversion')
-                ->join('inventory_units as from_unit', 'from_unit.id', '=', 'conversion.from_unit_id')
-                ->join('inventory_units as to_unit', 'to_unit.id', '=', 'conversion.to_unit_id')
-                ->where('conversion.restaurant_id', $restaurantId)
-                ->get(['conversion.id', 'conversion.factor', 'from_unit.name as from_name', 'to_unit.name as to_name']),
-        ]);
+        return redirect()
+            ->route('restaurant.inventory.categories.index')
+            ->with('status', 'Units are fixed for all restaurants. Choose a unit on each item — no conversion setup is required.');
     }
 
     public function storeUnit(Request $request): RedirectResponse
     {
-        $owner = $this->owner();
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:80'],
-            'abbreviation' => ['required', 'string', 'max:16', Rule::unique('inventory_units')->where('restaurant_id', $owner->restaurant_id)],
-            'dimension' => ['required', 'string', 'max:32', 'regex:/\A[a-z][a-z0-9_]*\z/'],
-        ]);
-        $unit = InventoryUnit::create($data + ['restaurant_id' => $owner->restaurant_id]);
-        $this->audit($owner, 'inventory_unit_created', 'inventory_unit', $unit->id, ['abbreviation' => $unit->abbreviation]);
-
-        return back()->with('status', 'Unit created.');
+        return redirect()
+            ->route('restaurant.inventory.categories.index')
+            ->with('status', 'Custom unit creation is disabled. Use the fixed unit list on Item Master.')
+            ->with('toast_type', 'warning');
     }
 
     public function storeConversion(Request $request): RedirectResponse
     {
-        $owner = $this->owner();
-        $data = $request->validate([
-            'from_unit_id' => ['required', 'integer', Rule::exists('inventory_units', 'id')->where('restaurant_id', $owner->restaurant_id)],
-            'to_unit_id' => ['required', 'integer', 'different:from_unit_id', Rule::exists('inventory_units', 'id')->where('restaurant_id', $owner->restaurant_id)],
-            'factor' => ['required', 'numeric', 'gt:0', 'decimal:0,9', 'max:999999999'],
-        ]);
-        $from = InventoryUnit::query()->where('restaurant_id', $owner->restaurant_id)->findOrFail($data['from_unit_id']);
-        $to = InventoryUnit::query()->where('restaurant_id', $owner->restaurant_id)->findOrFail($data['to_unit_id']);
-        abort_unless($from->dimension === $to->dimension, 422, 'Unit conversions require matching dimensions.');
-        DB::table('inventory_unit_conversions')->updateOrInsert([
-            'restaurant_id' => $owner->restaurant_id,
-            'from_unit_id' => $from->id,
-            'to_unit_id' => $to->id,
-        ], ['factor' => $data['factor'], 'updated_at' => now(), 'created_at' => now()]);
-        $this->audit($owner, 'inventory_unit_conversion_saved', 'inventory_unit_conversion', (int) $from->id, [
-            'from_unit_id' => $from->id, 'to_unit_id' => $to->id, 'factor' => $data['factor'],
-        ]);
-
-        return back()->with('status', 'Unit conversion saved.');
+        return redirect()
+            ->route('restaurant.inventory.categories.index')
+            ->with('status', 'Unit conversion management is disabled. All stock movements use the item unit directly.')
+            ->with('toast_type', 'warning');
     }
 
     public function deleteUnit(int $unit): RedirectResponse
     {
-        $owner = $this->owner();
-        $model = InventoryUnit::query()->where('restaurant_id', $owner->restaurant_id)->findOrFail($unit);
-        abort_if(DB::table('inventory_items')->where(function ($query) use ($unit): void {
-            $query->where('base_unit_id', $unit)->orWhere('purchase_unit_id', $unit)->orWhere('consumption_unit_id', $unit);
-        })->exists() || DB::table('menu_recipe_ingredients')->where('unit_id', $unit)->exists()
-            || DB::table('inventory_unit_conversions')->where('from_unit_id', $unit)->orWhere('to_unit_id', $unit)->exists(),
-            409, 'Units used by items, recipes or conversions cannot be deleted.');
-        $model->delete();
-        $this->audit($owner, 'inventory_unit_deleted', 'inventory_unit', $model->id, ['abbreviation' => $model->abbreviation]);
-
-        return back()->with('status', 'Unit deleted.');
+        return redirect()
+            ->route('restaurant.inventory.categories.index')
+            ->with('status', 'Units cannot be deleted. The fixed unit catalog is managed automatically.')
+            ->with('toast_type', 'warning');
     }
 
-    public function locations(): View
+    public function locations(): RedirectResponse
     {
         $owner = $this->owner();
+        $this->mainStore->ensureMainStore((int) $owner->restaurant_id);
 
-        return view('restaurant.inventory.manage', [
-            'user' => $owner, 'restaurant' => $owner->restaurant, 'kind' => 'locations',
-            'title' => 'Stock locations', 'records' => InventoryLocation::query()
-                ->where('restaurant_id', $owner->restaurant_id)->withCount('balances')->orderBy('name')->paginate(20),
-        ]);
+        return redirect()
+            ->route('restaurant.inventory.stock.overview')
+            ->with('status', 'Stock locations are managed automatically. Main Store and kitchen stores are created for you.');
     }
 
     public function storeLocation(Request $request): RedirectResponse
     {
-        $owner = $this->owner();
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:100', Rule::unique('inventory_locations')->where('restaurant_id', $owner->restaurant_id)],
-            'code' => ['required', 'string', 'max:24', 'alpha_dash', Rule::unique('inventory_locations')->where('restaurant_id', $owner->restaurant_id)],
-            'description' => ['nullable', 'string', 'max:2000'],
-        ]);
-        $location = InventoryLocation::create($data + [
-            'restaurant_id' => $owner->restaurant_id,
-            'location_kind' => 'store',
-        ]);
-        $this->audit($owner, 'inventory_location_created', 'inventory_location', $location->id, ['code' => $location->code]);
-
-        return back()->with('status', 'Stock location created.');
+        return redirect()
+            ->route('restaurant.inventory.stock.overview')
+            ->with('status', 'Manual stock location creation is disabled. Main Store and kitchens create locations automatically.')
+            ->with('toast_type', 'warning');
     }
 
     public function updateLocation(Request $request, int $location): RedirectResponse
     {
-        $owner = $this->owner();
-        $model = InventoryLocation::query()->where('restaurant_id', $owner->restaurant_id)->findOrFail($location);
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:100', Rule::unique('inventory_locations')->where('restaurant_id', $owner->restaurant_id)->ignore($model->id)],
-            'code' => ['required', 'string', 'max:24', 'alpha_dash', Rule::unique('inventory_locations')->where('restaurant_id', $owner->restaurant_id)->ignore($model->id)],
-            'description' => ['nullable', 'string', 'max:2000'],
-            'status' => ['required', Rule::in(['active', 'inactive'])],
-        ]);
-        $model->update($data);
-        $this->audit($owner, 'inventory_location_updated', 'inventory_location', $model->id, ['code' => $model->code]);
-
-        return back()->with('status', 'Stock location updated.');
+        return redirect()
+            ->route('restaurant.inventory.stock.overview')
+            ->with('status', 'Manual stock location editing is disabled.')
+            ->with('toast_type', 'warning');
     }
 
     public function deleteLocation(int $location): RedirectResponse
     {
-        $owner = $this->owner();
-        $model = InventoryLocation::query()->where('restaurant_id', $owner->restaurant_id)->findOrFail($location);
-        $inUse = DB::table('inventory_stock_balances')->where('location_id', $model->id)->where('quantity', '!=', 0)->exists()
-            || DB::table('inventory_movements')->where('location_id', $model->id)->exists();
-        abort_if($inUse, 409, 'Locations with stock or transaction history cannot be deleted.');
-        $model->delete();
-        $this->audit($owner, 'inventory_location_deleted', 'inventory_location', $model->id, ['code' => $model->code]);
-
-        return back()->with('status', 'Stock location deleted.');
+        return redirect()
+            ->route('restaurant.inventory.stock.overview')
+            ->with('status', 'Stock locations with history are preserved and cannot be deleted from the admin UI.')
+            ->with('toast_type', 'warning');
     }
 
     public function movementForm(Request $request): View
     {
         $owner = $this->owner();
         $kind = $request->validate(['kind' => ['required', Rule::in(['opening', 'in', 'out', 'transfer', 'adjustment', 'wastage'])]])['kind'];
+        $main = $this->mainStore->ensureMainStore((int) $owner->restaurant_id);
+
+        $this->fixedUnits->ensureFixedUnits((int) $owner->restaurant_id);
 
         return view('restaurant.inventory.stock.form', [
             'user' => $owner, 'restaurant' => $owner->restaurant, 'kind' => $kind,
             'items' => InventoryItem::query()->where('restaurant_id', $owner->restaurant_id)->where('status', 'active')->with('baseUnit')->orderBy('name')->get(),
             'locations' => InventoryLocation::query()->where('restaurant_id', $owner->restaurant_id)->where('status', 'active')->orderBy('name')->get(),
-            'units' => InventoryUnit::query()->where('restaurant_id', $owner->restaurant_id)->where('status', 'active')->orderBy('name')->get(),
+            'defaultLocationId' => $main->id,
+            'units' => $this->fixedUnits->catalogUnits((int) $owner->restaurant_id),
             'batches' => DB::table('inventory_item_batches')->where('restaurant_id', $owner->restaurant_id)->where('available_quantity', '>', 0)->get(),
             'vendors' => $owner->restaurant->vendors()->where('status', 'active')->orderBy('name')->get(['id', 'name']),
             'idempotencyKey' => (string) Str::uuid(),
+        ]);
+    }
+
+    public function stockOverview(): View
+    {
+        $owner = $this->owner();
+        $restaurantId = (int) $owner->restaurant_id;
+        $main = $this->mainStore->ensureMainStore($restaurantId);
+        $kitchenLocationIds = InventoryLocation::query()
+            ->where('restaurant_id', $restaurantId)
+            ->where('location_kind', 'kitchen')
+            ->pluck('id');
+
+        $items = InventoryItem::query()
+            ->where('restaurant_id', $restaurantId)
+            ->with(['category', 'baseUnit'])
+            ->orderBy('name')
+            ->get();
+
+        $balances = DB::table('inventory_stock_balances')
+            ->where('restaurant_id', $restaurantId)
+            ->get()
+            ->groupBy('inventory_item_id');
+
+        $movementSums = DB::table('inventory_movements')
+            ->where('restaurant_id', $restaurantId)
+            ->selectRaw("inventory_item_id,
+                SUM(CASE WHEN movement_type IN ('opening') THEN quantity_in ELSE 0 END) as opening_qty,
+                SUM(CASE WHEN movement_type IN ('purchase_receipt', 'manual_receipt') THEN quantity_in ELSE 0 END) as purchased_qty,
+                SUM(CASE WHEN movement_type = 'transfer_out' AND location_id = ? THEN quantity_out ELSE 0 END) as assigned_qty,
+                SUM(CASE WHEN movement_type = 'transfer_in' AND location_id = ? THEN quantity_in ELSE 0 END) as returned_qty", [$main->id, $main->id])
+            ->groupBy('inventory_item_id')
+            ->get()
+            ->keyBy('inventory_item_id');
+
+        $rows = $items->map(function (InventoryItem $item) use ($balances, $movementSums, $main, $kitchenLocationIds) {
+            $itemBalances = $balances->get($item->id) ?? collect();
+            $mainQty = BigDecimal::of((string) ($itemBalances->firstWhere('location_id', $main->id)?->quantity ?? '0'));
+            $kitchenQty = BigDecimal::zero();
+            foreach ($itemBalances as $balance) {
+                if ($kitchenLocationIds->contains((int) $balance->location_id)) {
+                    $kitchenQty = $kitchenQty->plus((string) $balance->quantity);
+                }
+            }
+            $sums = $movementSums->get($item->id);
+            $reorder = BigDecimal::of((string) ($item->reorder_level ?? '0'));
+
+            return [
+                'item' => $item,
+                'opening' => $this->displayQuantity($sums->opening_qty ?? '0'),
+                'purchased' => $this->displayQuantity($sums->purchased_qty ?? '0'),
+                'assigned' => $this->displayQuantity($sums->assigned_qty ?? '0'),
+                'returned' => $this->displayQuantity($sums->returned_qty ?? '0'),
+                'main_qty' => $this->displayQuantity($mainQty),
+                'kitchen_qty' => $this->displayQuantity($kitchenQty),
+                'low_stock' => $mainQty->isLessThanOrEqualTo($reorder) && $reorder->isGreaterThan(0),
+            ];
+        });
+
+        return view('restaurant.inventory.stock-overview', [
+            'user' => $owner,
+            'restaurant' => $owner->restaurant,
+            'mainStore' => $main,
+            'rows' => $rows,
         ]);
     }
 
@@ -1436,11 +1487,12 @@ class InventoryController extends Controller
     private function itemForm(User $owner, InventoryItem $item): View
     {
         $restaurantId = (int) $owner->restaurant_id;
+        $this->fixedUnits->ensureFixedUnits($restaurantId);
 
         return view('restaurant.inventory.items.form', [
             'user' => $owner, 'restaurant' => $owner->restaurant, 'item' => $item,
             'categories' => InventoryCategory::query()->where('restaurant_id', $restaurantId)->where('status', 'active')->orderBy('name')->get(),
-            'units' => InventoryUnit::query()->where('restaurant_id', $restaurantId)->where('status', 'active')->orderBy('name')->get(),
+            'units' => $this->fixedUnits->catalogUnits($restaurantId),
             'locations' => InventoryLocation::query()->where('restaurant_id', $restaurantId)->where('status', 'active')->orderBy('name')->get(),
             'vendors' => $owner->restaurant->vendors()->where('status', 'active')->orderBy('name')->get(['id', 'name']),
         ]);
@@ -1471,20 +1523,19 @@ class InventoryController extends Controller
 
     private function validateItem(Request $request, User $owner, ?InventoryItem $item = null): array
     {
+        $catalogIds = $this->fixedUnits->catalogUnits((int) $owner->restaurant_id)->pluck('id')->all();
         $data = $request->validate([
             'name' => ['required', 'string', 'max:180'],
             'category_id' => ['required', 'integer', Rule::exists('inventory_categories', 'id')->where('restaurant_id', $owner->restaurant_id)],
-            'base_unit_id' => ['required', 'integer', Rule::exists('inventory_units', 'id')->where('restaurant_id', $owner->restaurant_id)],
-            'purchase_unit_id' => ['nullable', 'integer', Rule::exists('inventory_units', 'id')->where('restaurant_id', $owner->restaurant_id)],
-            'consumption_unit_id' => ['nullable', 'integer', Rule::exists('inventory_units', 'id')->where('restaurant_id', $owner->restaurant_id)],
+            'base_unit_id' => ['required', 'integer', Rule::in($catalogIds)],
             'preferred_vendor_id' => ['nullable', 'integer', Rule::exists('vendors', 'id')->where('restaurant_id', $owner->restaurant_id)],
             'default_location_id' => ['nullable', 'integer', Rule::exists('inventory_locations', 'id')->where('restaurant_id', $owner->restaurant_id)],
             'sku' => ['nullable', 'string', 'max:80', Rule::unique('inventory_items')->where('restaurant_id', $owner->restaurant_id)->ignore($item?->id)],
             'description' => ['nullable', 'string', 'max:4000'],
-            'reorder_level' => ['required', 'numeric', 'min:0', 'decimal:0,6'],
-            'reorder_quantity' => ['required', 'numeric', 'min:0', 'decimal:0,6'],
-            'standard_cost' => ['required', 'numeric', 'min:0', 'decimal:0,6'],
-            'tax_rate' => ['required', 'numeric', 'min:0', 'max:100', 'decimal:0,2'],
+            'reorder_level' => ['nullable', 'numeric', 'min:0', 'decimal:0,6'],
+            'reorder_quantity' => ['nullable', 'numeric', 'min:0', 'decimal:0,6'],
+            'standard_cost' => ['nullable', 'numeric', 'min:0', 'decimal:0,6'],
+            'tax_rate' => ['nullable', 'numeric', 'min:0', 'max:100', 'decimal:0,2'],
             'track_expiry' => ['sometimes', 'boolean'],
             'track_batches' => ['sometimes', 'boolean'],
             'status' => ['required', Rule::in(['active', 'inactive'])],
@@ -1493,13 +1544,26 @@ class InventoryController extends Controller
             'track_expiry' => $request->boolean('track_expiry'),
             'track_batches' => $request->boolean('track_batches'),
         ];
+        $data['reorder_level'] = (string) ($data['reorder_level'] ?? '0');
+        $data['reorder_quantity'] = (string) ($data['reorder_quantity'] ?? '0');
+        $data['standard_cost'] = (string) ($data['standard_cost'] ?? '0');
+        $data['tax_rate'] = (string) ($data['tax_rate'] ?? '0');
+        $data['default_location_id'] = filled($data['default_location_id'] ?? null)
+            ? $data['default_location_id']
+            : null;
+        $data['preferred_vendor_id'] = filled($data['preferred_vendor_id'] ?? null)
+            ? $data['preferred_vendor_id']
+            : null;
+        // Fixed-unit workflow: purchase/consumption units always match the item unit.
+        $data['purchase_unit_id'] = null;
+        $data['consumption_unit_id'] = null;
         $baseUnit = InventoryUnit::query()->where('restaurant_id', $owner->restaurant_id)->findOrFail($data['base_unit_id']);
         if ($item && (int) $item->base_unit_id !== (int) $baseUnit->id
             && ($item->movements()->exists()
                 || DB::table('menu_recipe_ingredients')->where('restaurant_id', $owner->restaurant_id)
                     ->where('inventory_item_id', $item->id)->exists())) {
             throw ValidationException::withMessages([
-                'base_unit_id' => 'The base unit cannot change after the item has stock history or recipe usage.',
+                'base_unit_id' => 'The unit cannot change after the item has stock history or recipe usage.',
             ]);
         }
         if ($item
@@ -1513,28 +1577,16 @@ class InventoryController extends Controller
                 'track_batches' => 'Batch and expiry tracking cannot change while the item has stock on hand.',
             ]);
         }
-        foreach (['purchase_unit_id', 'consumption_unit_id'] as $unitField) {
-            if (empty($data[$unitField])) {
-                continue;
-            }
-            $unit = InventoryUnit::query()->where('restaurant_id', $owner->restaurant_id)->findOrFail($data[$unitField]);
-            if ($unit->dimension !== $baseUnit->dimension) {
-                throw ValidationException::withMessages([
-                    $unitField => 'The selected unit has an incompatible dimension.',
-                ]);
-            }
-            $this->stock->convertQuantity((int) $owner->restaurant_id, '1', $unit->id, $baseUnit->id);
-        }
 
         return $data;
     }
 
     private function validateStockMovement(Request $request, User $owner, bool $incoming): array
     {
-        return $request->validate([
+        $data = $request->validate([
             'inventory_item_id' => ['required', 'integer', Rule::exists('inventory_items', 'id')->where('restaurant_id', $owner->restaurant_id)],
             'location_id' => ['required', 'integer', Rule::exists('inventory_locations', 'id')->where('restaurant_id', $owner->restaurant_id)],
-            'unit_id' => ['required', 'integer', Rule::exists('inventory_units', 'id')->where('restaurant_id', $owner->restaurant_id)],
+            'unit_id' => ['nullable', 'integer', Rule::exists('inventory_units', 'id')->where('restaurant_id', $owner->restaurant_id)],
             'quantity' => ['required', 'numeric', 'gt:0', 'decimal:0,6', 'max:999999999'],
             ...($incoming ? ['unit_cost' => ['required', 'numeric', 'min:0', 'decimal:0,6', 'max:999999999']] : []),
             'reason' => [$incoming ? 'nullable' : 'required', Rule::in(['kitchen_consumption', 'internal_use', 'damage', 'return_to_vendor', 'other'])],
@@ -1548,6 +1600,14 @@ class InventoryController extends Controller
             'vendor_id' => ['nullable', 'integer', Rule::exists('vendors', 'id')->where('restaurant_id', $owner->restaurant_id)],
             'batch_id' => ['nullable', 'integer', Rule::exists('inventory_item_batches', 'id')->where('restaurant_id', $owner->restaurant_id)],
         ]);
+
+        $item = InventoryItem::query()
+            ->where('restaurant_id', $owner->restaurant_id)
+            ->findOrFail((int) $data['inventory_item_id']);
+        // Always post in the item's base unit — no conversion selection in owner UX.
+        $data['unit_id'] = (int) $item->base_unit_id;
+
+        return $data;
     }
 
     private function createReceiptBatch(User $owner, InventoryItem $item, InventoryLocation $location, array $data): ?object
@@ -1608,6 +1668,66 @@ class InventoryController extends Controller
         }
 
         return (object) ['id' => $batchId];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function inventoryItemDeleteBlockers(User $owner, InventoryItem $item): array
+    {
+        $restaurantId = (int) $owner->restaurant_id;
+        $blockers = [];
+
+        if ($item->movements()->exists()) {
+            $blockers[] = 'Stock movements exist for this item.';
+        }
+        if (DB::table('inventory_stock_balances')
+            ->where('restaurant_id', $restaurantId)
+            ->where('inventory_item_id', $item->id)
+            ->where('quantity', '!=', 0)
+            ->exists()) {
+            $blockers[] = 'Current stock balance is not zero.';
+        }
+        if (Schema::hasTable('menu_recipe_ingredients')
+            && DB::table('menu_recipe_ingredients')
+                ->where('restaurant_id', $restaurantId)
+                ->where('inventory_item_id', $item->id)
+                ->exists()) {
+            $blockers[] = 'It is used in menu recipes.';
+        }
+        if (Schema::hasTable('inventory_vendor_item_mappings')
+            && DB::table('inventory_vendor_item_mappings')
+                ->where('restaurant_id', $restaurantId)
+                ->where('inventory_item_id', $item->id)
+                ->exists()) {
+            $blockers[] = 'It is linked to vendor purchase mappings.';
+        }
+        if (Schema::hasTable('kitchen_stock_assignment_items')
+            && DB::table('kitchen_stock_assignment_items')
+                ->where('inventory_item_id', $item->id)
+                ->exists()) {
+            $blockers[] = 'Kitchen stock assignments reference this item.';
+        }
+        if (Schema::hasTable('kitchen_daily_consumption_items')
+            && DB::table('kitchen_daily_consumption_items')
+                ->where('inventory_item_id', $item->id)
+                ->exists()) {
+            $blockers[] = 'Kitchen consumption records reference this item.';
+        }
+        if (Schema::hasTable('kitchen_wastage_records')
+            && DB::table('kitchen_wastage_records')
+                ->where('restaurant_id', $restaurantId)
+                ->where('inventory_item_id', $item->id)
+                ->exists()) {
+            $blockers[] = 'Kitchen wastage records reference this item.';
+        }
+
+        return $blockers;
+    }
+
+    private function displayQuantity(BigDecimal|string|int|float|null $value): string
+    {
+        return qty($value);
     }
 
     private function itemInRestaurant(User $owner, int $itemId): InventoryItem

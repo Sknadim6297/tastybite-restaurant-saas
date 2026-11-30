@@ -8,7 +8,7 @@
         <div>
             <span class="eyebrow">Kitchen wastage</span>
             <h1>Record wastage</h1>
-            <p>Write off spoiled, damaged, or otherwise unusable kitchen stock.</p>
+            <p>Write off spoiled or unusable Kitchen stock. Kitchen is selected automatically.</p>
         </div>
     </div>
 
@@ -16,19 +16,7 @@
         <form method="POST" action="{{ route('restaurant.kitchen-inventory.wastage.store') }}" class="form-grid">
             @csrf
             <input type="hidden" name="idempotency_key" value="{{ old('idempotency_key', $idempotencyKey) }}">
-
-            <div class="form-field">
-                <label for="kitchen_id">Kitchen</label>
-                <select id="kitchen_id" name="kitchen_id" required>
-                    <option value="">Select kitchen</option>
-                    @foreach($kitchens as $kitchen)
-                        <option value="{{ $kitchen->id }}" @selected(old('kitchen_id') == $kitchen->id)>
-                            {{ $kitchen->name }} · {{ $kitchen->location?->code }}
-                        </option>
-                    @endforeach
-                </select>
-                @error('kitchen_id')<span class="field-error">{{ $message }}</span>@enderror
-            </div>
+            <input type="hidden" id="kitchen_id" name="kitchen_id" value="{{ $kitchen->id }}">
 
             <div class="form-field">
                 <label for="business_date">Business date</label>
@@ -48,13 +36,14 @@
             </div>
 
             <div class="form-field">
-                <label>Available (base)</label>
+                <label>Available Kitchen</label>
                 <input type="text" id="available_display" readonly value="—">
             </div>
 
             <div class="form-field">
-                <label for="unit_id">Unit</label>
-                <select id="unit_id" name="unit_id" required></select>
+                <label>Unit</label>
+                <input type="text" id="unit_label" value="—" readonly>
+                <input type="hidden" id="unit_id" name="unit_id" value="{{ old('unit_id') }}">
                 @error('unit_id')<span class="field-error">{{ $message }}</span>@enderror
             </div>
 
@@ -96,36 +85,35 @@
 <script>
 (() => {
     const items = @json($itemsJson);
-    const units = @json($unitsJson);
     const balancesByKitchen = @json($balancesByKitchen);
     const availableUrl = @json(route('restaurant.kitchen-inventory.available-stock'));
-    const kitchenSelect = document.getElementById('kitchen_id');
+    const kitchenId = @json((string) $kitchen->id);
     const itemSelect = document.getElementById('inventory_item_id');
-    const unitSelect = document.getElementById('unit_id');
+    const unitInput = document.getElementById('unit_id');
+    const unitLabel = document.getElementById('unit_label');
     const availableDisplay = document.getElementById('available_display');
 
-    function unitOptions(itemId, selected) {
-        const meta = items.find((r) => String(r.id) === String(itemId));
-        const allowed = meta?.unit_ids?.length
-            ? units.filter((u) => meta.unit_ids.map(String).includes(String(u.id)))
-            : [];
-        unitSelect.innerHTML = `<option value="">Select unit</option>` + allowed.map((u) =>
-            `<option value="${u.id}" ${String(u.id) === String(selected || meta?.base_unit_id) ? 'selected' : ''}>${u.name} (${u.abbreviation})</option>`
-        ).join('');
+    function syncUnit() {
+        const meta = items.find((r) => String(r.id) === String(itemSelect.value));
+        unitInput.value = meta?.base_unit_id || '';
+        unitLabel.value = meta?.base_unit || '—';
     }
 
     async function refreshAvailable() {
         const itemId = itemSelect.value;
-        const kitchenId = kitchenSelect.value;
         if (!itemId) {
             availableDisplay.value = '—';
             return;
         }
         const meta = items.find((r) => String(r.id) === String(itemId));
-        const balances = kitchenId ? (balancesByKitchen[kitchenId] || {}) : {};
-        const qty = balances[String(itemId)] ?? balances[itemId] ?? '0.000000';
-        availableDisplay.value = `${qty} ${meta?.base_unit || ''}`.trim();
-        if (!kitchenId) return;
+        const balances = balancesByKitchen[kitchenId] || {};
+        const formatQty = (value) => {
+            const n = Number(value);
+            if (!Number.isFinite(n)) return '0';
+            return String(Number(n.toFixed(6)));
+        };
+        const amount = balances[String(itemId)] ?? balances[itemId] ?? 0;
+        availableDisplay.value = `${formatQty(amount)} ${meta?.base_unit || ''}`.trim();
         try {
             const params = new URLSearchParams({ inventory_item_id: itemId, kitchen_id: kitchenId });
             const response = await fetch(`${availableUrl}?${params}`, {
@@ -133,17 +121,16 @@
             });
             if (!response.ok) return;
             const payload = await response.json();
-            availableDisplay.value = `${payload.available_base_quantity} ${payload.base_unit || ''}`.trim();
+            availableDisplay.value = `${formatQty(payload.available_base_quantity)} ${payload.base_unit || ''}`.trim();
         } catch (e) {}
     }
 
     itemSelect?.addEventListener('change', () => {
-        unitOptions(itemSelect.value, @json(old('unit_id')));
+        syncUnit();
         refreshAvailable();
     });
-    kitchenSelect?.addEventListener('change', refreshAvailable);
     if (itemSelect.value) {
-        unitOptions(itemSelect.value, @json(old('unit_id')));
+        syncUnit();
         refreshAvailable();
     }
 })();

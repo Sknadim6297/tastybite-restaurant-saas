@@ -10,6 +10,7 @@ use App\Models\RestaurantAuditLog;
 use App\Models\RestaurantKitchen;
 use App\Models\SuperAdmin;
 use App\Models\User;
+use App\Services\DefaultKitchenService;
 use App\Services\KitchenDailyStockService;
 use App\Services\RestaurantAccessContext;
 use Illuminate\Http\RedirectResponse;
@@ -23,46 +24,31 @@ class KitchenWastageController extends Controller
 {
     public function __construct(
         private readonly KitchenDailyStockService $daily,
+        private readonly DefaultKitchenService $defaultKitchen,
     ) {}
 
     public function create(): View
     {
         $owner = $this->owner();
-        $kitchens = RestaurantKitchen::query()
-            ->where('restaurant_id', $owner->restaurant_id)
-            ->where('status', 'active')
-            ->whereNull('archived_at')
-            ->with('location')
-            ->orderBy('name')
-            ->get();
+        $kitchen = $this->defaultKitchen->ensureDefaultKitchen((int) $owner->restaurant_id);
+        $kitchens = collect([$kitchen]);
         $items = InventoryItem::query()
             ->where('restaurant_id', $owner->restaurant_id)
             ->where('status', 'active')
-            ->with(['baseUnit', 'purchaseUnit', 'consumptionUnit'])
-            ->orderBy('name')
-            ->get();
-        $units = InventoryUnit::query()
-            ->where('restaurant_id', $owner->restaurant_id)
-            ->where('status', 'active')
+            ->with(['baseUnit'])
             ->orderBy('name')
             ->get();
 
         return view('restaurant.kitchen-inventory.wastage.create', [
             'user' => $owner,
             'restaurant' => $owner->restaurant,
+            'kitchen' => $kitchen,
             'kitchens' => $kitchens,
             'itemsJson' => $items->map(static fn (InventoryItem $item): array => [
                 'id' => $item->id,
                 'name' => $item->name,
                 'base_unit_id' => $item->base_unit_id,
                 'base_unit' => $item->baseUnit?->abbreviation,
-                'unit_ids' => collect([$item->base_unit_id, $item->purchase_unit_id, $item->consumption_unit_id])
-                    ->filter()->unique()->values()->all(),
-            ])->values()->all(),
-            'unitsJson' => $units->map(static fn (InventoryUnit $unit): array => [
-                'id' => $unit->id,
-                'name' => $unit->name,
-                'abbreviation' => $unit->abbreviation,
             ])->values()->all(),
             'balancesByKitchen' => $this->balancesByKitchen($owner, $kitchens),
             'reasons' => KitchenDailyStockService::WASTAGE_REASONS,
@@ -74,21 +60,15 @@ class KitchenWastageController extends Controller
     {
         abort_unless(! app(RestaurantAccessContext::class)->isSuperAdminAccess(), 403);
         $owner = $this->owner();
+        $kitchen = $this->defaultKitchen->requireDefaultKitchen((int) $owner->restaurant_id);
         $data = $request->validate([
-            'kitchen_id' => [
-                'required', 'integer',
-                Rule::exists('restaurant_kitchens', 'id')->where(fn ($q) => $q
-                    ->where('restaurant_id', $owner->restaurant_id)
-                    ->where('status', 'active')
-                    ->whereNull('archived_at')),
-            ],
             'business_date' => ['required', 'date'],
             'inventory_item_id' => [
                 'required', 'integer',
                 Rule::exists('inventory_items', 'id')->where(fn ($q) => $q->where('restaurant_id', $owner->restaurant_id)),
             ],
             'unit_id' => [
-                'required', 'integer',
+                'nullable', 'integer',
                 Rule::exists('inventory_units', 'id')->where(fn ($q) => $q->where('restaurant_id', $owner->restaurant_id)),
             ],
             'quantity' => ['required', 'numeric', 'gt:0', 'decimal:0,6'],
@@ -98,6 +78,7 @@ class KitchenWastageController extends Controller
             'wasted_at' => ['nullable', 'date'],
             'notes' => ['nullable', 'string', 'max:2000'],
         ]);
+        $data['kitchen_id'] = (int) $kitchen->id;
 
         $record = $this->daily->recordWastage($owner, $data);
         $this->audit($owner, 'kitchen_wastage_recorded', 'kitchen_wastage_record', $record->id, [
@@ -114,23 +95,22 @@ class KitchenWastageController extends Controller
     public function index(Request $request): View
     {
         $owner = $this->owner();
+        $kitchen = $this->defaultKitchen->ensureDefaultKitchen((int) $owner->restaurant_id);
         $filters = $request->validate([
-            'kitchen_id' => ['nullable', 'integer'],
             'reason' => ['nullable', Rule::in(KitchenDailyStockService::WASTAGE_REASONS)],
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date'],
             'q' => ['nullable', 'string', 'max:80'],
         ]);
+        $filters['kitchen_id'] = (int) $kitchen->id;
 
         $query = KitchenWastageRecord::query()
             ->where('restaurant_id', $owner->restaurant_id)
+            ->where('kitchen_id', (int) $kitchen->id)
             ->with(['kitchen', 'item.baseUnit', 'unit'])
             ->latest('business_date')
             ->latest('id');
 
-        if (! empty($filters['kitchen_id'])) {
-            $query->where('kitchen_id', (int) $filters['kitchen_id']);
-        }
         if (! empty($filters['reason'])) {
             $query->where('reason', $filters['reason']);
         }
@@ -148,10 +128,7 @@ class KitchenWastageController extends Controller
             'user' => $owner,
             'restaurant' => $owner->restaurant,
             'records' => $query->paginate(20)->withQueryString(),
-            'kitchens' => RestaurantKitchen::query()
-                ->where('restaurant_id', $owner->restaurant_id)
-                ->orderBy('name')
-                ->get(['id', 'name', 'code']),
+            'kitchens' => collect([$kitchen]),
             'reasons' => KitchenDailyStockService::WASTAGE_REASONS,
             'filters' => $filters,
         ]);

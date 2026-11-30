@@ -12,6 +12,11 @@ use Illuminate\Validation\ValidationException;
 
 class RestaurantProvisioningService
 {
+    public function __construct(
+        private readonly MainStoreLocationService $mainStore,
+        private readonly DefaultKitchenService $defaultKitchen,
+    ) {}
+
     /**
      * Provision a new restaurant and its initial owner account atomically.
      *
@@ -45,6 +50,9 @@ class RestaurantProvisioningService
                 'role' => 'owner',
                 'status' => $ownerData['status'] ?? 'active',
             ]);
+
+            $this->mainStore->ensureMainStore((int) $restaurant->id);
+            $this->defaultKitchen->ensureDefaultKitchen((int) $restaurant->id);
 
             return [
                 'restaurant' => $restaurant,

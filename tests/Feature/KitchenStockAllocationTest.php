@@ -148,7 +148,7 @@ class KitchenStockAllocationTest extends TestCase
         $this->loginOwner($this->owner);
     }
 
-    public function test_kitchen_master_creates_dedicated_inventory_location(): void
+    public function test_kitchen_master_http_is_disabled_and_default_kitchen_is_auto_managed(): void
     {
         $response = $this->post(route('restaurant.kitchen-inventory.kitchens.store'), [
             'name' => 'Hot Kitchen',
@@ -156,16 +156,21 @@ class KitchenStockAllocationTest extends TestCase
             'description' => 'Main hot line',
             'status' => 'active',
         ]);
-        $response->assertRedirect(route('restaurant.kitchen-inventory.kitchens.index'));
+        $response->assertRedirect(route('restaurant.kitchen-inventory.assignments.create'));
 
-        $kitchen = RestaurantKitchen::query()->where('restaurant_id', $this->restaurant->id)->firstOrFail();
-        $this->assertSame('HOT', $kitchen->code);
+        $kitchen = app(\App\Services\DefaultKitchenService::class)
+            ->ensureDefaultKitchen((int) $this->restaurant->id);
+        $this->assertSame('Kitchen', $kitchen->name);
         $this->assertDatabaseHas('inventory_locations', [
             'id' => $kitchen->inventory_location_id,
             'restaurant_id' => $this->restaurant->id,
             'location_kind' => 'kitchen',
-            'code' => 'KIT-HOT',
         ]);
+        $this->assertSame(1, RestaurantKitchen::query()
+            ->where('restaurant_id', $this->restaurant->id)
+            ->where('status', 'active')
+            ->whereNull('archived_at')
+            ->count());
     }
 
     public function test_bulk_assignment_moves_stock_preserves_totals_and_is_idempotent(): void
@@ -184,8 +189,8 @@ class KitchenStockAllocationTest extends TestCase
             'items' => [
                 [
                     'inventory_item_id' => $this->rice->id,
-                    'unit_id' => $this->gram->id,
-                    'quantity' => '1500',
+                    'unit_id' => $this->kg->id,
+                    'quantity' => '1.500000',
                 ],
                 [
                     'inventory_item_id' => $this->oil->id,
@@ -307,7 +312,8 @@ class KitchenStockAllocationTest extends TestCase
 
         $this->loginOwner($this->otherOwner);
         $this->get(route('restaurant.kitchen-inventory.assignments.show', $assignment))->assertNotFound();
-        $this->get(route('restaurant.kitchen-inventory.kitchens.edit', $kitchen))->assertNotFound();
+        $this->get(route('restaurant.kitchen-inventory.kitchens.edit', $kitchen))
+            ->assertRedirect(route('restaurant.kitchen-inventory.assignments.create'));
     }
 
     public function test_pos_and_kitchen_flow_does_not_auto_deduct_raw_materials(): void
@@ -364,12 +370,20 @@ class KitchenStockAllocationTest extends TestCase
     public function test_sidebar_and_pages_render(): void
     {
         $this->get(route('restaurant.kitchen-inventory.kitchens.index'))
+            ->assertRedirect(route('restaurant.kitchen-inventory.assignments.create'));
+        $this->get(route('restaurant.kitchen-inventory.assignments.create'))
             ->assertOk()
-            ->assertSee('Kitchen masters')
+            ->assertSee('Stock Transfer to Kitchen')
+            ->assertDontSee('Select kitchen')
             ->assertSee('Kitchen Inventory');
-        $this->get(route('restaurant.kitchen-inventory.assignments.create'))->assertOk();
+        $this->get(route('restaurant.dashboard'))
+            ->assertOk()
+            ->assertSee('Stock Transfer to Kitchen')
+            ->assertDontSee('Kitchen Master');
         $this->get(route('restaurant.kitchen-inventory.assignments.index'))->assertOk();
-        $this->get(route('restaurant.kitchen-inventory.balances.index'))->assertOk();
+        $this->get(route('restaurant.kitchen-inventory.balances.index'))
+            ->assertOk()
+            ->assertDontSee('All kitchens');
     }
 
     public function test_service_rejects_duplicate_items_in_one_assignment(): void

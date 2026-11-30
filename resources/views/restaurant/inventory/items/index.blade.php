@@ -18,12 +18,28 @@
                 <tr>
                     <td>{{ $item->item_code }}<small>{{ $item->sku ?: 'No SKU' }}</small></td>
                     <td><strong><a href="{{ route('restaurant.inventory.items.show', $item) }}">{{ $item->name }}</a></strong></td><td>{{ $item->category->name }}</td>
-                    <td>{{ \Brick\Math\BigDecimal::of($item->current_quantity)->toScale(3, \Brick\Math\RoundingMode::HALF_UP) }} {{ $item->baseUnit->abbreviation }}</td>
-                    <td>₹{{ \Brick\Math\BigDecimal::of($item->average_unit_cost)->toScale(2, \Brick\Math\RoundingMode::HALF_UP) }}</td>
-                    <td>₹{{ $item->stock_value }}</td>
-                    <td>{{ \Brick\Math\BigDecimal::of($item->reorder_level)->toScale(3, \Brick\Math\RoundingMode::HALF_UP) }} {{ $item->baseUnit->abbreviation }}</td>
+                    <td>{{ qty($item->current_quantity) }} {{ $item->baseUnit->abbreviation }}</td>
+                    <td>{{ inr($item->average_unit_cost, 6) }}</td>
+                    <td>{{ inr($item->stock_value) }}</td>
+                    <td>{{ qty($item->reorder_level) }} {{ $item->baseUnit->abbreviation }}</td>
                     <td><span class="status-badge {{ $item->status === 'active' ? 'status-badge-success' : 'status-badge-muted' }}">{{ ucfirst($item->status) }}</span></td>
-                    <td><div class="table-actions"><a href="{{ route('restaurant.inventory.items.edit', $item) }}">Edit</a><form method="POST" action="{{ route('restaurant.inventory.items.archive', $item) }}" data-confirm="Archive this inventory item? Its stock history will remain.">@csrf @method('DELETE')<button type="submit" class="text-button">Archive</button></form></div></td>
+                    <td>
+                        <div class="table-actions">
+                            <a href="{{ route('restaurant.inventory.items.edit', $item) }}">Edit</a>
+                            @if($item->status === 'active')
+                                <form method="POST" action="{{ route('restaurant.inventory.items.archive', $item) }}" data-confirm="Archive this inventory item? It will be marked inactive and stock history will remain.">
+                                    @csrf @method('DELETE')
+                                    <button type="submit" class="text-button">Archive</button>
+                                </form>
+                            @endif
+                            @if($item->can_delete)
+                                <form method="POST" action="{{ route('restaurant.inventory.items.delete', $item) }}" data-confirm="Permanently delete {{ $item->name }}? This cannot be undone.">
+                                    @csrf @method('DELETE')
+                                    <button type="submit" class="text-button danger-text">Delete</button>
+                                </form>
+                            @endif
+                        </div>
+                    </td>
                 </tr>
             @empty<tr><td colspan="9"><div class="empty-state"><h3>No inventory items found</h3><p>Add your first stock item to start tracking inventory.</p><a class="button button-primary" href="{{ route('restaurant.inventory.items.create') }}">Add item</a></div></td></tr>@endforelse
         </tbody></table></div>

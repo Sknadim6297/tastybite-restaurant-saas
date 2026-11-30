@@ -8,7 +8,7 @@
         <div>
             <span class="eyebrow">Kitchen usage</span>
             <h1>Record consumption</h1>
-            <p>Issue stock from a kitchen location for production or service use.</p>
+            <p>Issue stock from the Kitchen for production or service use. Kitchen is selected automatically.</p>
         </div>
     </div>
 
@@ -16,19 +16,7 @@
         <form method="POST" action="{{ route('restaurant.kitchen-inventory.consumptions.store') }}" class="form-grid" id="kitchen-consumption-form">
             @csrf
             <input type="hidden" name="idempotency_key" value="{{ old('idempotency_key', $idempotencyKey) }}">
-
-            <div class="form-field">
-                <label for="kitchen_id">Kitchen</label>
-                <select id="kitchen_id" name="kitchen_id" required>
-                    <option value="">Select kitchen</option>
-                    @foreach($kitchens as $kitchen)
-                        <option value="{{ $kitchen->id }}" @selected(old('kitchen_id') == $kitchen->id)>
-                            {{ $kitchen->name }} · {{ $kitchen->location?->code }}
-                        </option>
-                    @endforeach
-                </select>
-                @error('kitchen_id')<span class="field-error">{{ $message }}</span>@enderror
-            </div>
+            <input type="hidden" id="kitchen_id" name="kitchen_id" value="{{ $kitchen->id }}">
 
             <div class="form-field">
                 <label for="business_date">Business date</label>
@@ -106,11 +94,17 @@
         ).join('');
     }
 
+    function formatQty(value) {
+        const n = Number(value);
+        if (!Number.isFinite(n)) return '0';
+        return String(Number(n.toFixed(6)));
+    }
+
     function availableText(itemId) {
         const item = items.find((r) => String(r.id) === String(itemId));
         if (!item) return '—';
-        const qty = balances[String(itemId)] ?? balances[itemId] ?? '0.000000';
-        return `${qty} ${item.base_unit || ''}`.trim();
+        const amount = balances[String(itemId)] ?? balances[itemId] ?? 0;
+        return `${formatQty(amount)} ${item.base_unit || ''}`.trim();
     }
 
     async function refreshAvailable(selectEl, availableCell) {
@@ -128,7 +122,7 @@
             if (!response.ok) return;
             const payload = await response.json();
             balances[String(itemId)] = payload.available_base_quantity;
-            availableCell.textContent = `${payload.available_base_quantity} ${payload.base_unit || ''}`.trim();
+            availableCell.textContent = `${formatQty(payload.available_base_quantity)} ${payload.base_unit || ''}`.trim();
         } catch (e) {}
     }
 
@@ -139,18 +133,23 @@
         tr.innerHTML = `
             <td><select name="items[${idx}][inventory_item_id]" required data-item-select>${itemOptions(preset.inventory_item_id || '')}</select></td>
             <td data-available>—</td>
-            <td><select name="items[${idx}][unit_id]" required data-unit-select>${unitOptions(itemMeta?.unit_ids, preset.unit_id || itemMeta?.base_unit_id || '')}</select></td>
+            <td>
+                <span data-unit-label>${itemMeta?.base_unit || '—'}</span>
+                <input type="hidden" name="items[${idx}][unit_id]" value="${preset.unit_id || itemMeta?.base_unit_id || ''}" data-unit-id>
+            </td>
             <td><input type="number" name="items[${idx}][quantity]" min="0.000001" step="0.000001" value="${preset.quantity || ''}" required></td>
             <td><input type="text" name="items[${idx}][remarks]" value="${preset.remarks || ''}" maxlength="500"></td>
             <td><button type="button" class="button button-secondary" data-remove-line>Remove</button></td>
         `;
         tbody.appendChild(tr);
         const itemSelect = tr.querySelector('[data-item-select]');
-        const unitSelect = tr.querySelector('[data-unit-select]');
+        const unitLabel = tr.querySelector('[data-unit-label]');
+        const unitInput = tr.querySelector('[data-unit-id]');
         const availableCell = tr.querySelector('[data-available]');
         itemSelect.addEventListener('change', () => {
             const meta = items.find((r) => String(r.id) === String(itemSelect.value));
-            unitSelect.innerHTML = unitOptions(meta?.unit_ids, meta?.base_unit_id || '');
+            unitLabel.textContent = meta?.base_unit || '—';
+            unitInput.value = meta?.base_unit_id || '';
             refreshAvailable(itemSelect, availableCell);
         });
         tr.querySelector('[data-remove-line]').addEventListener('click', () => tr.remove());

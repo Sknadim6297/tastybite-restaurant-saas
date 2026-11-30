@@ -18,15 +18,6 @@
     <section class="panel-card">
         <form method="GET" class="form-grid" style="margin-bottom:1rem">
             <div class="form-field">
-                <label for="kitchen_id">Kitchen</label>
-                <select id="kitchen_id" name="kitchen_id">
-                    <option value="">All</option>
-                    @foreach($kitchens as $kitchen)
-                        <option value="{{ $kitchen->id }}" @selected(($filters['kitchen_id'] ?? null) == $kitchen->id)>{{ $kitchen->name }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div class="form-field">
                 <label for="from">From</label>
                 <input id="from" type="date" name="from" value="{{ $filters['from'] ?? '' }}">
             </div>

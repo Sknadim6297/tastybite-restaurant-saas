@@ -19,7 +19,8 @@ class VendorPurchaseOrder extends Model
 
     protected $fillable = [
         'restaurant_id', 'vendor_id', 'po_number', 'order_date', 'expected_delivery_date',
-        'status', 'subtotal', 'discount_total', 'tax_total', 'grand_total', 'notes',
+        'status', 'is_direct_purchase', 'vendor_invoice_number',
+        'subtotal', 'discount_total', 'tax_total', 'grand_total', 'notes',
         'created_by', 'confirmed_at', 'cancelled_at',
     ];
 
@@ -28,6 +29,7 @@ class VendorPurchaseOrder extends Model
         return [
             'order_date' => 'immutable_date',
             'expected_delivery_date' => 'immutable_date',
+            'is_direct_purchase' => 'boolean',
             'subtotal' => 'decimal:2',
             'discount_total' => 'decimal:2',
             'tax_total' => 'decimal:2',

@@ -4,7 +4,7 @@
 @section('section', 'Inventory Management')
 
 @section('content')
-    <div class="page-heading"><div><span class="eyebrow">Audited stock movement</span><h1>{{ ['opening' => 'Opening stock', 'in' => 'Stock in', 'out' => 'Stock out', 'transfer' => 'Stock transfer', 'adjustment' => 'Stock adjustment', 'wastage' => 'Record wastage'][$kind] }}</h1><p>All quantities are converted to the item's base unit and recorded in the immutable ledger.</p></div></div>
+    <div class="page-heading"><div><span class="eyebrow">Audited stock movement</span><h1>{{ ['opening' => 'Opening stock', 'in' => 'Stock in', 'out' => 'Stock out', 'transfer' => 'Stock transfer', 'adjustment' => 'Stock adjustment', 'wastage' => 'Record wastage'][$kind] }}</h1><p>Quantities use the item's unit directly — no conversion setup required.</p></div></div>
     @if($kind === 'in')
         <form id="stock-receipt-form" method="POST" action="{{ route('restaurant.inventory.stock.in') }}" class="form-stack" data-stock-receipt-form data-disable-on-submit>
             @csrf
@@ -14,11 +14,11 @@
                     <section class="panel-card form-section">
                         <div class="form-section-heading"><span class="form-section-icon"><i class="bi bi-box-seam"></i></span><div><h2>Stock information</h2><p>Choose the item, destination, and receipt quantity.</p></div></div>
                         <div class="form-grid">
-                            <div class="form-field"><label for="item">Inventory item <span class="required-mark" aria-hidden="true">*</span></label><select id="item" name="inventory_item_id" required data-stock-item>@foreach($items as $item)<option value="{{ $item->id }}" data-track-batches="{{ $item->track_batches ? '1' : '0' }}" data-track-expiry="{{ $item->track_expiry ? '1' : '0' }}" data-base-unit="{{ $item->baseUnit->abbreviation }}" @selected(old('inventory_item_id') == $item->id)>{{ $item->item_code }} · {{ $item->name }} ({{ $item->baseUnit->abbreviation }})</option>@endforeach</select>@error('inventory_item_id')<span class="field-error">{{ $message }}</span>@enderror</div>
-                            <div class="form-field"><label for="location">Stock location <span class="required-mark" aria-hidden="true">*</span></label><select id="location" name="location_id" required data-stock-location>@foreach($locations as $location)<option value="{{ $location->id }}" @selected(old('location_id') == $location->id)>{{ $location->name }}</option>@endforeach</select>@error('location_id')<span class="field-error">{{ $message }}</span>@enderror</div>
-                            <div class="form-field"><label for="unit">Unit <span class="required-mark" aria-hidden="true">*</span></label><select id="unit" name="unit_id" required data-stock-unit>@foreach($units as $unit)<option value="{{ $unit->id }}" data-abbreviation="{{ $unit->abbreviation }}" @selected(old('unit_id') == $unit->id)>{{ $unit->name }} ({{ $unit->abbreviation }})</option>@endforeach</select>@error('unit_id')<span class="field-error">{{ $message }}</span>@enderror</div>
+                            <div class="form-field"><label for="item">Inventory item <span class="required-mark" aria-hidden="true">*</span></label><select id="item" name="inventory_item_id" required data-stock-item>@foreach($items as $item)<option value="{{ $item->id }}" data-track-batches="{{ $item->track_batches ? '1' : '0' }}" data-track-expiry="{{ $item->track_expiry ? '1' : '0' }}" data-base-unit="{{ $item->baseUnit->abbreviation }}" data-base-unit-id="{{ $item->base_unit_id }}" @selected(old('inventory_item_id') == $item->id)>{{ $item->item_code }} · {{ $item->name }} ({{ $item->baseUnit->abbreviation }})</option>@endforeach</select>@error('inventory_item_id')<span class="field-error">{{ $message }}</span>@enderror</div>
+                            <div class="form-field"><label>Stock destination</label><input type="text" value="Main Store (automatic)" readonly><input type="hidden" id="location" name="location_id" value="{{ old('location_id', $defaultLocationId ?? '') }}" required data-stock-location>@error('location_id')<span class="field-error">{{ $message }}</span>@enderror</div>
+                            <div class="form-field"><label>Unit</label><input type="text" value="—" readonly data-item-unit-label><input type="hidden" id="unit" name="unit_id" value="{{ old('unit_id') }}" required data-stock-unit>@error('unit_id')<span class="field-error">{{ $message }}</span>@enderror</div>
                             <div class="form-field"><label for="quantity">Quantity <span class="required-mark" aria-hidden="true">*</span></label><input id="quantity" type="number" min="0.000001" step="0.000001" name="quantity" value="{{ old('quantity') }}" required inputmode="decimal" data-stock-quantity>@error('quantity')<span class="field-error">{{ $message }}</span>@enderror</div>
-                            <div class="form-field"><label for="unit_cost">Unit cost (per selected unit) <span class="required-mark" aria-hidden="true">*</span></label><div class="input-prefix-wrap"><span aria-hidden="true">₹</span><input id="unit_cost" name="unit_cost" type="number" min="0" step="0.000001" value="{{ old('unit_cost', '0') }}" required inputmode="decimal" data-stock-unit-cost></div>@error('unit_cost')<span class="field-error">{{ $message }}</span>@enderror</div>
+                            <div class="form-field"><label for="unit_cost">Unit cost <span class="required-mark" aria-hidden="true">*</span></label><div class="input-prefix-wrap"><span aria-hidden="true">₹</span><input id="unit_cost" name="unit_cost" type="number" min="0" step="0.000001" value="{{ old('unit_cost', '0') }}" required inputmode="decimal" data-stock-unit-cost></div>@error('unit_cost')<span class="field-error">{{ $message }}</span>@enderror</div>
                         </div>
                     </section>
                     <section class="panel-card form-section">
@@ -76,14 +76,14 @@
         @endphp
         <form method="POST" action="{{ $action }}" class="form-stack"><section class="panel-card"><div class="form-grid">@csrf
             <input type="hidden" name="idempotency_key" value="{{ $idempotencyKey }}">
-            <div class="form-field"><label for="item">Item</label><select id="item" name="inventory_item_id" required>@foreach($items as $item)<option value="{{ $item->id }}">{{ $item->item_code }} · {{ $item->name }} ({{ $item->baseUnit->abbreviation }})</option>@endforeach</select></div>
-            <div class="form-field"><label for="location">Location</label><select id="location" name="location_id" required>@foreach($locations as $location)<option value="{{ $location->id }}">{{ $location->name }}</option>@endforeach</select></div>
+            <div class="form-field"><label for="item">Item</label><select id="item" name="inventory_item_id" required data-item-with-unit>@foreach($items as $item)<option value="{{ $item->id }}" data-base-unit-id="{{ $item->base_unit_id }}" data-base-unit="{{ $item->baseUnit->abbreviation }}">{{ $item->item_code }} · {{ $item->name }} ({{ $item->baseUnit->abbreviation }})</option>@endforeach</select></div>
+            <div class="form-field"><label>Location</label><input type="text" value="Main Store (automatic)" readonly><input type="hidden" id="location" name="location_id" value="{{ old('location_id', $defaultLocationId ?? '') }}" required></div>
             @if(in_array($kind, ['opening', 'in', 'out'], true))
-                <div class="form-field"><label for="unit">Unit</label><select id="unit" name="unit_id" required>@foreach($units as $unit)<option value="{{ $unit->id }}">{{ $unit->name }} ({{ $unit->abbreviation }})</option>@endforeach</select></div>
+                <div class="form-field"><label>Unit</label><input type="text" value="—" readonly data-item-unit-label><input type="hidden" id="unit" name="unit_id" value="" required></div>
                 <div class="form-field"><label for="quantity">Quantity</label><input id="quantity" type="number" min="0.000001" step="0.000001" name="quantity" required></div>
             @endif
             @if(in_array($kind, ['opening', 'in'], true))
-                <div class="form-field"><label for="unit_cost">Unit cost (per selected unit)</label><input id="unit_cost" name="unit_cost" type="number" min="0" step="0.000001" value="0" required></div>
+                <div class="form-field"><label for="unit_cost">Unit cost</label><input id="unit_cost" name="unit_cost" type="number" min="0" step="0.000001" value="0" required></div>
                 <div class="form-field"><label for="vendor_id">Vendor (optional)</label><select id="vendor_id" name="vendor_id"><option value="">None</option>@foreach($vendors as $vendor)<option value="{{ $vendor->id }}">{{ $vendor->name }}</option>@endforeach</select></div>
                 <div class="form-field"><label for="batch_number">Batch number <small>required if batch/expiry tracking is enabled</small></label><input id="batch_number" name="batch_number" maxlength="80"></div>
                 <div class="form-field"><label for="manufactured_at">Manufacturing date</label><input id="manufactured_at" name="manufactured_at" type="date"></div>
@@ -115,4 +115,20 @@
     @if($kind === 'in')
         <script src="{{ asset('assets/restaurant-inventory.js') }}?v={{ filemtime(public_path('assets/restaurant-inventory.js')) }}" defer></script>
     @endif
+    <script>
+    (() => {
+        const syncUnit = (select) => {
+            if (!select) return;
+            const option = select.options[select.selectedIndex];
+            const unitId = option?.getAttribute('data-base-unit-id') || '';
+            const label = option?.getAttribute('data-base-unit') || '—';
+            document.querySelectorAll('[data-item-unit-label]').forEach((el) => { el.value = label; });
+            document.querySelectorAll('input[name="unit_id"], [data-stock-unit]').forEach((el) => { el.value = unitId; });
+        };
+        document.querySelectorAll('[data-stock-item], [data-item-with-unit]').forEach((select) => {
+            select.addEventListener('change', () => syncUnit(select));
+            syncUnit(select);
+        });
+    })();
+    </script>
 @endsection

@@ -140,11 +140,14 @@ class InventoryDemoSeederTest extends TestCase
             ->assertDontSee('Stock levels look good')->assertSee('Expiring batches');
         $this->get(route('restaurant.inventory.items.index'))->assertOk()->assertSee('Basmati Rice');
         $this->get(route('restaurant.inventory.items.create'))
-            ->assertOk()->assertSee('Rice')->assertSee('kg')->assertSee('Dry Store')
-            ->assertSee('Inventory Demo Grocery & Spice Supplier');
+            ->assertOk()->assertSee('Kilogram')->assertSee('kg')
+            ->assertDontSee('Units & Conversions')
+            ->assertDontSee('Purchase unit');
         $this->get(route('restaurant.inventory.categories.index'))->assertOk()->assertSee('Frozen Foods');
-        $this->get(route('restaurant.inventory.units.index'))->assertOk()->assertSee('1000');
-        $this->get(route('restaurant.inventory.locations.index'))->assertOk()->assertSee('Cold Storage');
+        $this->get(route('restaurant.inventory.units.index'))
+            ->assertRedirect(route('restaurant.inventory.categories.index'));
+        $this->get(route('restaurant.inventory.locations.index'))
+            ->assertRedirect(route('restaurant.inventory.stock.overview'));
         $this->get(route('restaurant.inventory.counts.index'))->assertOk()->assertSee('CNT');
         $countId = DB::table('inventory_stock_counts')->where('restaurant_id', $restaurant->id)->value('id');
         $this->get(route('restaurant.inventory.counts.show', $countId))->assertOk()->assertSee('Potato');

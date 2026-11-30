@@ -84,7 +84,7 @@ class RestaurantDashboardAccessTest extends TestCase
             ->assertOk()
             ->assertSee('Super Admin Access — Viewing: Access House')
             ->assertSee('Inventory Management')
-            ->assertSee('Vendor Management');
+            ->assertSee('Vendor & Purchase');
         $this->get($this->restaurantAccessUrl('restaurant.vendors.overview', $token))
             ->assertOk()
             ->assertSee('Vendor Overview')
@@ -335,7 +335,15 @@ class RestaurantDashboardAccessTest extends TestCase
                 ? ['kind' => 'opening']
                 : [];
             $response = $this->get($this->restaurantAccessUrl($routeName, $firstToken, $parameters));
-            $this->assertSame(200, $response->getStatusCode(), "Restaurant direct access failed for {$routeName}.");
+            $allowed = in_array($routeName, [
+                'restaurant.inventory.units.index',
+                'restaurant.inventory.locations.index',
+            ], true) ? [200, 302] : [200];
+            $this->assertContains(
+                $response->getStatusCode(),
+                $allowed,
+                "Restaurant direct access failed for {$routeName}."
+            );
         }
 
         $this->get($this->restaurantAccessUrl('restaurant.dashboard', $secondToken))

@@ -17,9 +17,9 @@
     <div class="meta">Kitchen daily report · {{ $filters['from'] }} to {{ $filters['to'] }}</div>
 
     <p>
-        Consumption: {{ $summary['consumption']->doc_count ?? 0 }} · {{ $summary['consumption']->base_qty ?? 0 }} base · cost {{ $summary['consumption']->value ?? 0 }}<br>
-        Wastage: {{ $summary['wastage']->doc_count ?? 0 }} · {{ $summary['wastage']->base_qty ?? 0 }} base<br>
-        Returns: {{ $summary['returns']->doc_count ?? 0 }} · {{ $summary['returns']->base_qty ?? 0 }} base<br>
+        Consumption: {{ $summary['consumption']->doc_count ?? 0 }} · {{ qty($summary['consumption']->base_qty ?? 0) }} base · cost {{ money_qty($summary['consumption']->value ?? 0) }}<br>
+        Wastage: {{ $summary['wastage']->doc_count ?? 0 }} · {{ qty($summary['wastage']->base_qty ?? 0) }} base<br>
+        Returns: {{ $summary['returns']->doc_count ?? 0 }} · {{ qty($summary['returns']->base_qty ?? 0) }} base<br>
         Closings: {{ $summary['closings_count'] }}
     </p>
 
@@ -36,9 +36,9 @@
             @foreach($itemTotals as $row)
                 <tr>
                     <td>{{ $row['item_name'] }}</td>
-                    <td>{{ $row['consumed_base'] }}</td>
-                    <td>{{ $row['wastage_base'] }}</td>
-                    <td>{{ $row['returned_base'] }}</td>
+                    <td>{{ qty($row['consumed_base']) }}</td>
+                    <td>{{ qty($row['wastage_base']) }}</td>
+                    <td>{{ qty($row['returned_base']) }}</td>
                 </tr>
             @endforeach
         </tbody>
@@ -63,7 +63,7 @@
                         <td>{{ $closing->closing_number }}</td>
                         <td>{{ $closing->kitchen_name }}</td>
                         <td>{{ $closing->status }}</td>
-                        <td>{{ $closing->total_value }}</td>
+                        <td>{{ inr($closing->total_value) }}</td>
                     </tr>
                 @endforeach
             </tbody>

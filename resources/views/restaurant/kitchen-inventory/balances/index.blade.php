@@ -15,15 +15,6 @@
     <section class="panel-card">
         <form method="GET" class="form-grid" style="margin-bottom:1rem">
             <div class="form-field">
-                <label for="kitchen_id">Kitchen</label>
-                <select id="kitchen_id" name="kitchen_id">
-                    <option value="">All kitchens</option>
-                    @foreach($kitchens as $kitchen)
-                        <option value="{{ $kitchen->id }}" @selected(($filters['kitchen_id'] ?? null) == $kitchen->id)>{{ $kitchen->name }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div class="form-field">
                 <label for="q">Search item</label>
                 <input id="q" type="search" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Name or code">
             </div>
@@ -50,9 +41,9 @@
                             <td>{{ $row->kitchen_name }}</td>
                             <td>{{ $row->location_name }}</td>
                             <td>{{ $row->item_name }} <span class="muted">({{ $row->item_code }})</span></td>
-                            <td>{{ $row->quantity }} {{ $row->unit_abbr }}</td>
-                            <td>₹{{ number_format((float) $row->average_unit_cost, 2) }}</td>
-                            <td>₹{{ number_format((float) $row->total_value, 2) }}</td>
+                            <td>{{ qty($row->quantity) }} {{ $row->unit_abbr }}</td>
+                            <td>{{ inr($row->average_unit_cost, 6) }}</td>
+                            <td>{{ inr($row->total_value) }}</td>
                         </tr>
                     @empty
                         <tr>

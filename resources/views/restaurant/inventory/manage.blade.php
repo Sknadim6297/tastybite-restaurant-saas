@@ -4,7 +4,7 @@
 @section('section', 'Inventory Management')
 
 @section('content')
-    <div class="page-heading"><div><span class="eyebrow">Inventory setup</span><h1>{{ $title }}</h1><p>These settings and records belong to {{ $restaurant->name }}.</p></div></div>
+    <div class="page-heading"><div><span class="eyebrow">{{ $kind === 'categories' ? 'Item Categories' : 'Inventory setup' }}</span><h1>{{ $title }}</h1><p>These settings and records belong to {{ $restaurant->name }}.</p></div></div>
     <div class="content-grid">
         <section class="panel-card">
             <h2>Add {{ $kind === 'categories' ? 'category' : ($kind === 'units' ? 'unit' : 'location') }}</h2>

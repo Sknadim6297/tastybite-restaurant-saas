@@ -48,10 +48,10 @@
                     @foreach($closing->items as $line)
                         <tr>
                             <td>{{ $line->item?->name }}</td>
-                            <td>{{ $line->expected_closing_quantity }} {{ $line->item?->baseUnit?->abbreviation }}</td>
-                            <td>{{ $line->actual_closing_quantity }} {{ $line->item?->baseUnit?->abbreviation }}</td>
-                            <td>{{ $line->variance_quantity }}</td>
-                            <td>{{ $line->closing_value }}</td>
+                            <td>{{ qty($line->expected_closing_quantity) }} {{ $line->item?->baseUnit?->abbreviation }}</td>
+                            <td>{{ qty($line->actual_closing_quantity) }} {{ $line->item?->baseUnit?->abbreviation }}</td>
+                            <td>{{ qty($line->variance_quantity) }}</td>
+                            <td>{{ inr($line->closing_value) }}</td>
                             <td>{{ $line->variance_reason ?: '—' }}</td>
                         </tr>
                     @endforeach

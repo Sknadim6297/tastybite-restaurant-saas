@@ -1,0 +1,27 @@
+# Stock reconciliation evidence (restaurant_id=20)
+Restaurant: Audit Flow Restaurant
+Main Store location_id=9 name=Main Store code=MAIN
+
+## Locations
+- #9 MAIN Main Store
+- #10 KIT-MAINK Main Kitchen Kitchen Store
+- #11 KIT-BIR Biryani Kitchen Kitchen Store
+- #12 KIT-CHN Chinese Kitchen Kitchen Store
+
+## Item balances (quantity column, location_id)
+- Biryani Masala: Main Store=5.000 Kitchen=0.000 Total=5.000
+- Chicken: Main Store=25.000 Kitchen=0.000 Total=25.000
+- Cooking Oil: Main Store=20.000 Kitchen=0.000 Total=20.000
+- Onion: Main Store=40.000 Kitchen=0.000 Total=40.000
+- Potato: Main Store=50.000 Kitchen=130.000 Total=180.000
+- Rice: Main Store=48.000 Kitchen=0.000 Total=48.000
+
+## Kitchens
+- Biryani Kitchen inventory_location_id=11
+- Chinese Kitchen inventory_location_id=12
+- Main Kitchen inventory_location_id=10
+
+## Vendors: 1
+## Direct POs: 1
+## All POs: 2
+## Movements: 15

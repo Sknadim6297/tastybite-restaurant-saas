@@ -7,6 +7,7 @@ use App\Models\InventoryItem;
 use App\Models\KitchenDailyClosing;
 use App\Models\RestaurantKitchen;
 use App\Models\User;
+use App\Services\DefaultKitchenService;
 use App\Services\RestaurantAccessContext;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
@@ -17,6 +18,10 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class KitchenDailyReportController extends Controller
 {
+    public function __construct(
+        private readonly DefaultKitchenService $defaultKitchen,
+    ) {}
+
     public function index(Request $request): View
     {
         $owner = $this->owner();
@@ -74,14 +79,13 @@ class KitchenDailyReportController extends Controller
     private function reportViewData(User $owner, array $filters): array
     {
         $report = $this->buildReport($owner, $filters);
+        $kitchen = $this->defaultKitchen->ensureDefaultKitchen((int) $owner->restaurant_id);
 
         return [
             'user' => $owner,
             'restaurant' => $owner->restaurant,
-            'kitchens' => RestaurantKitchen::query()
-                ->where('restaurant_id', $owner->restaurant_id)
-                ->orderBy('name')
-                ->get(['id', 'name', 'code']),
+            'kitchen' => $kitchen,
+            'kitchens' => collect([$kitchen]),
             'items' => InventoryItem::query()
                 ->where('restaurant_id', $owner->restaurant_id)
                 ->where('status', 'active')
@@ -97,7 +101,6 @@ class KitchenDailyReportController extends Controller
     private function validatedFilters(Request $request, User $owner): array
     {
         $filters = $request->validate([
-            'kitchen_id' => ['nullable', 'integer'],
             'inventory_item_id' => ['nullable', 'integer'],
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date'],
@@ -105,12 +108,9 @@ class KitchenDailyReportController extends Controller
 
         $filters['from'] = $filters['from'] ?? now()->subDays(30)->toDateString();
         $filters['to'] = $filters['to'] ?? now()->toDateString();
+        $kitchen = $this->defaultKitchen->ensureDefaultKitchen((int) $owner->restaurant_id);
+        $filters['kitchen_id'] = (int) $kitchen->id;
 
-        if (! empty($filters['kitchen_id'])) {
-            RestaurantKitchen::query()
-                ->where('restaurant_id', $owner->restaurant_id)
-                ->findOrFail((int) $filters['kitchen_id']);
-        }
         if (! empty($filters['inventory_item_id'])) {
             InventoryItem::query()
                 ->where('restaurant_id', $owner->restaurant_id)

@@ -20,15 +20,6 @@
     <section class="panel-card">
         <form method="GET" class="form-grid" style="margin-bottom:1rem">
             <div class="form-field">
-                <label for="kitchen_id">Kitchen</label>
-                <select id="kitchen_id" name="kitchen_id">
-                    <option value="">All</option>
-                    @foreach($kitchens as $kitchen)
-                        <option value="{{ $kitchen->id }}" @selected(($filters['kitchen_id'] ?? null) == $kitchen->id)>{{ $kitchen->name }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div class="form-field">
                 <label for="inventory_item_id">Item</label>
                 <select id="inventory_item_id" name="inventory_item_id">
                     <option value="">All items</option>
@@ -53,19 +44,19 @@
         <div class="detail-grid" style="margin-bottom:1.5rem">
             <div class="detail-item">
                 <span>Consumption</span>
-                <strong>{{ $summary['consumption']->doc_count ?? 0 }} docs · {{ $summary['consumption']->base_qty ?? 0 }} base · {{ $summary['consumption']->value ?? 0 }} cost</strong>
+                <strong>{{ $summary['consumption']->doc_count ?? 0 }} docs · {{ qty($summary['consumption']->base_qty ?? 0) }} base · {{ inr($summary['consumption']->value ?? 0) }} cost</strong>
             </div>
             <div class="detail-item">
                 <span>Wastage</span>
-                <strong>{{ $summary['wastage']->doc_count ?? 0 }} records · {{ $summary['wastage']->base_qty ?? 0 }} base · {{ $summary['wastage']->value ?? 0 }} cost</strong>
+                <strong>{{ $summary['wastage']->doc_count ?? 0 }} records · {{ qty($summary['wastage']->base_qty ?? 0) }} base · {{ inr($summary['wastage']->value ?? 0) }} cost</strong>
             </div>
             <div class="detail-item">
                 <span>Returns</span>
-                <strong>{{ $summary['returns']->doc_count ?? 0 }} docs · {{ $summary['returns']->base_qty ?? 0 }} base</strong>
+                <strong>{{ $summary['returns']->doc_count ?? 0 }} docs · {{ qty($summary['returns']->base_qty ?? 0) }} base</strong>
             </div>
             <div class="detail-item">
                 <span>Closings</span>
-                <strong>{{ $summary['closings_count'] }} · value {{ number_format($summary['closing_value'], 2) }}</strong>
+                <strong>{{ $summary['closings_count'] }} · value {{ inr($summary['closing_value']) }}</strong>
             </div>
         </div>
 
@@ -84,9 +75,9 @@
                     @forelse($itemTotals as $row)
                         <tr>
                             <td>{{ $row['item_name'] }} @if($row['item_code'])<span style="color:#6a5f53">· {{ $row['item_code'] }}</span>@endif</td>
-                            <td>{{ $row['consumed_base'] }}</td>
-                            <td>{{ $row['wastage_base'] }}</td>
-                            <td>{{ $row['returned_base'] }}</td>
+                            <td>{{ qty($row['consumed_base']) }}</td>
+                            <td>{{ qty($row['wastage_base']) }}</td>
+                            <td>{{ qty($row['returned_base']) }}</td>
                         </tr>
                     @empty
                         <tr><td colspan="4"><div class="empty-state"><p>No activity in this range.</p></div></td></tr>
@@ -114,7 +105,7 @@
                             <td>{{ $closing->closing_number }}</td>
                             <td>{{ $closing->kitchen_name }}</td>
                             <td>{{ str($closing->status)->title() }}</td>
-                            <td>{{ $closing->total_value }}</td>
+                            <td>{{ inr($closing->total_value) }}</td>
                         </tr>
                     @empty
                         <tr><td colspan="5"><div class="empty-state"><p>No closings in range.</p></div></td></tr>

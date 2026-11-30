@@ -1,31 +1,22 @@
 @extends('layouts.restaurant-admin')
 
-@section('title', 'Assignment History')
+@section('title', 'Transfer History')
 @section('section', 'Kitchen Inventory')
 
 @section('content')
     <div class="page-heading">
         <div>
-            <span class="eyebrow">Material issues</span>
-            <h1>Assignment history</h1>
-            <p>Date-wise Main Store to kitchen material issues, including reversals.</p>
+            <span class="eyebrow">Stock Transfer to Kitchen</span>
+            <h1>Transfer history</h1>
+            <p>Date-wise Main Store to Kitchen transfers, including reversals.</p>
         </div>
         <div class="page-actions">
-            <a class="button button-primary" href="{{ route('restaurant.kitchen-inventory.assignments.create') }}">New assignment</a>
+            <a class="button button-primary" href="{{ route('restaurant.kitchen-inventory.assignments.create') }}">New transfer</a>
         </div>
     </div>
 
     <section class="panel-card">
         <form method="GET" class="form-grid" style="margin-bottom:1rem">
-            <div class="form-field">
-                <label for="kitchen_id">Kitchen</label>
-                <select id="kitchen_id" name="kitchen_id">
-                    <option value="">All</option>
-                    @foreach($kitchens as $kitchen)
-                        <option value="{{ $kitchen->id }}" @selected(($filters['kitchen_id'] ?? null) == $kitchen->id)>{{ $kitchen->name }}</option>
-                    @endforeach
-                </select>
-            </div>
             <div class="form-field">
                 <label for="status">Status</label>
                 <select id="status" name="status">

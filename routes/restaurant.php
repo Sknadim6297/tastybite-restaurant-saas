@@ -26,6 +26,7 @@ use App\Http\Controllers\Restaurant\VendorOutstandingController;
 use App\Http\Controllers\Restaurant\VendorPaymentController;
 use App\Http\Controllers\Restaurant\VendorReportController;
 use App\Http\Controllers\Restaurant\VendorGoodsReceiptController;
+use App\Http\Controllers\Restaurant\DirectPurchaseController;
 use App\Http\Controllers\Restaurant\VendorPurchaseOrderController;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -101,7 +102,8 @@ Route::prefix('restaurant')->name('restaurant.')->middleware('restaurant.headers
                 Route::get('/items/{item}', 'showItem')->whereNumber('item')->name('items.show');
                 Route::get('/items/{item}/edit', 'editItem')->whereNumber('item')->name('items.edit');
                 Route::put('/items/{item}', 'updateItem')->whereNumber('item')->name('items.update');
-                Route::delete('/items/{item}', 'archiveItem')->whereNumber('item')->name('items.archive');
+                Route::delete('/items/{item}/archive', 'archiveItem')->whereNumber('item')->name('items.archive');
+                Route::delete('/items/{item}', 'deleteItem')->whereNumber('item')->name('items.delete');
                 Route::get('/categories', 'categories')->name('categories.index');
                 Route::post('/categories', 'storeCategory')->name('categories.store');
                 Route::put('/categories/{category}', 'updateCategory')->whereNumber('category')->name('categories.update');
@@ -110,10 +112,12 @@ Route::prefix('restaurant')->name('restaurant.')->middleware('restaurant.headers
                 Route::post('/units', 'storeUnit')->name('units.store');
                 Route::post('/units/conversions', 'storeConversion')->name('units.conversions.store');
                 Route::delete('/units/{unit}', 'deleteUnit')->whereNumber('unit')->name('units.delete');
+                // Unit CRUD endpoints redirect — owners use fixed catalog only (see InventoryFixedUnitService).
                 Route::get('/locations', 'locations')->name('locations.index');
                 Route::post('/locations', 'storeLocation')->name('locations.store');
                 Route::put('/locations/{location}', 'updateLocation')->whereNumber('location')->name('locations.update');
                 Route::delete('/locations/{location}', 'deleteLocation')->whereNumber('location')->name('locations.delete');
+                Route::get('/stock/overview', 'stockOverview')->name('stock.overview');
                 Route::get('/stock/create', 'movementForm')->name('stock.create');
                 Route::post('/stock/opening', 'openingStock')->name('stock.opening');
                 Route::post('/stock/in', 'stockIn')->name('stock.in');
@@ -308,6 +312,15 @@ Route::prefix('restaurant')->name('restaurant.')->middleware('restaurant.headers
                 Route::patch('/{vendor}/status', 'status')->whereNumber('vendor')->name('status');
                 Route::delete('/{vendor}', 'archive')->whereNumber('vendor')->name('archive');
                 Route::get('/{vendor}', 'show')->whereNumber('vendor')->name('show');
+            });
+
+        Route::prefix('vendors/direct-purchase')->name('vendors.direct-purchase.')
+            ->middleware('restaurant.subscription')
+            ->controller(DirectPurchaseController::class)
+            ->group(function (): void {
+                Route::get('/create', 'create')->name('create');
+                Route::post('/', 'store')->name('store');
+                Route::get('/history', 'history')->name('history');
             });
 
         Route::prefix('vendors/purchase-orders')->name('vendors.purchase-orders.')

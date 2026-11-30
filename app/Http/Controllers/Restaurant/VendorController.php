@@ -264,6 +264,8 @@ class VendorController extends Controller
         $restaurantId = (int) $owner->restaurant_id;
         $validation = [
             'name' => ['required', 'string', 'max:180'],
+            'business_name' => ['nullable', 'string', 'max:180'],
+            'gstin' => ['nullable', 'string', 'max:20'],
             'contact_person' => ['nullable', 'string', 'max:120'],
             'mobile' => [
                 'required', 'string', 'max:32', 'regex:/^\+?[0-9][0-9\s().-]{5,28}[0-9]$/',
@@ -274,13 +276,13 @@ class VendorController extends Controller
             'category' => ['nullable', 'string', 'max:80'],
             'status' => ['required', Rule::in(['active', 'inactive'])],
             'pan_number' => ['nullable', 'string', 'max:20', 'regex:/^[A-Za-z0-9]{5,20}$/'],
-            'payment_terms_days' => ['required', 'integer', 'min:0', 'max:365'],
+            'payment_terms_days' => ['nullable', 'integer', 'min:0', 'max:365'],
             'address_line_1' => ['nullable', 'string', 'max:180'],
             'address_line_2' => ['nullable', 'string', 'max:180'],
             'city' => ['nullable', 'string', 'max:100'],
-            'state' => ['nullable', 'string', 'max:100', Rule::in([...self::INDIAN_STATES, ...array_filter([$vendor?->state])])],
+            'state' => ['nullable', 'string', 'max:100'],
             'postal_code' => ['nullable', 'string', 'max:20'],
-            'country' => ['required', 'string', 'max:100'],
+            'country' => ['nullable', 'string', 'max:100'],
             'account_holder_name' => ['nullable', 'string', 'max:180'],
             'bank_name' => ['nullable', 'string', 'max:120'],
             'account_number' => ['nullable', 'string', 'max:80'],
@@ -288,10 +290,16 @@ class VendorController extends Controller
             'bank_branch' => ['nullable', 'string', 'max:120'],
             'upi_id' => ['nullable', 'string', 'max:120'],
             'notes' => ['nullable', 'string', 'max:5000'],
+            'opening_balance' => ['nullable', 'numeric', 'gte:0', 'decimal:0,2'],
         ];
-        return $request->validate($validation, [
-            'state.in' => 'Select a valid Indian state or union territory.',
-        ]);
+        $validated = $request->validate($validation);
+        $validated['country'] = $validated['country'] ?: 'India';
+        $validated['payment_terms_days'] = (int) ($validated['payment_terms_days'] ?? 0);
+        if ($vendor) {
+            unset($validated['opening_balance']);
+        }
+
+        return $validated;
     }
 
     private function owner(): User

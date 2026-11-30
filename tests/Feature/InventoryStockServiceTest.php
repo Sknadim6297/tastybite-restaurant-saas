@@ -258,7 +258,9 @@ class InventoryStockServiceTest extends TestCase
 
         $this->get(route('restaurant.inventory.overview'))
             ->assertOk()
-            ->assertSeeInOrder(['Overview', 'Inventory Items', 'Stock Management', 'Stock Control', 'Recipes & Mapping', 'Reports & Settings'])
+            ->assertSeeInOrder(['Overview', 'Item Master', 'Item Categories', 'Stock Management', 'Stock History', 'Inventory Reports'])
+            ->assertDontSee('Stock Locations')
+            ->assertDontSee('Units & Conversions')
             ->assertDontSee('sidebar-nested-group', false);
         $this->get(route('restaurant.inventory.categories.index'))
             ->assertOk()
@@ -269,13 +271,32 @@ class InventoryStockServiceTest extends TestCase
             ->assertSee('id="inventory-tab-reports"', false)
             ->assertSee('value="low" selected', false);
 
+        $this->get(route('restaurant.inventory.locations.index'))
+            ->assertRedirect(route('restaurant.inventory.stock.overview'));
+        $this->get(route('restaurant.inventory.units.index'))
+            ->assertRedirect(route('restaurant.inventory.categories.index'));
+        $this->post(route('restaurant.inventory.units.store'), [
+            'name' => 'Custom',
+            'abbreviation' => 'cust',
+            'dimension' => 'mass',
+        ])->assertRedirect(route('restaurant.inventory.categories.index'));
+        $this->get(route('restaurant.inventory.stock.overview'))
+            ->assertOk()
+            ->assertSee('Stock overview')
+            ->assertSee('Main Store');
+        $this->get(route('restaurant.inventory.items.create'))
+            ->assertOk()
+            ->assertSee('Kilogram')
+            ->assertSee('Piece')
+            ->assertDontSee('Purchase unit')
+            ->assertDontSee('name="purchase_unit_id"', false)
+            ->assertDontSee('Consumption unit');
+
         foreach ([
             'restaurant.inventory.overview' => [],
             'restaurant.inventory.items.index' => [],
             'restaurant.inventory.items.show' => [$this->item],
             'restaurant.inventory.categories.index' => [],
-            'restaurant.inventory.units.index' => [],
-            'restaurant.inventory.locations.index' => [],
             'restaurant.inventory.counts.index' => [],
             'restaurant.inventory.wastage.index' => [],
             'restaurant.inventory.batches' => [],
@@ -289,8 +310,6 @@ class InventoryStockServiceTest extends TestCase
             $activeTab = match (true) {
                 str_starts_with($routeName, 'restaurant.inventory.items.') => 'items',
                 str_starts_with($routeName, 'restaurant.inventory.categories.') => 'categories',
-                str_starts_with($routeName, 'restaurant.inventory.units.') => 'units',
-                str_starts_with($routeName, 'restaurant.inventory.locations.') => 'locations',
                 str_starts_with($routeName, 'restaurant.inventory.counts.') => 'counts',
                 str_starts_with($routeName, 'restaurant.inventory.wastage.') => 'wastage',
                 $routeName === 'restaurant.inventory.batches' => 'expiry',

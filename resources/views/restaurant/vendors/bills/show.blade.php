@@ -45,12 +45,12 @@
             @foreach($bill->items as $item)
                 <tr>
                     <td>{{ $item->item_name }}</td>
-                    <td>{{ $item->quantity }}</td>
+                    <td>{{ qty($item->quantity) }}</td>
                     <td>{{ $item->unit }}</td>
-                    <td>{{ $item->unit_price }}</td>
-                    <td>{{ $item->discount_amount }}</td>
-                    <td>{{ $item->tax_amount }} ({{ $item->tax_rate }}%)</td>
-                    <td>{{ $item->line_total }}</td>
+                    <td>{{ money_qty($item->unit_price) }}</td>
+                    <td>{{ money_qty($item->discount_amount) }}</td>
+                    <td>{{ money_qty($item->tax_amount) }} ({{ qty($item->tax_rate) }}%)</td>
+                    <td>{{ money_qty($item->line_total) }}</td>
                 </tr>
             @endforeach
             </tbody>

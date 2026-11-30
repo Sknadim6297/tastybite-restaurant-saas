@@ -18,15 +18,6 @@
     <section class="panel-card">
         <form method="GET" class="form-grid" style="margin-bottom:1rem">
             <div class="form-field">
-                <label for="kitchen_id">Kitchen</label>
-                <select id="kitchen_id" name="kitchen_id">
-                    <option value="">All</option>
-                    @foreach($kitchens as $kitchen)
-                        <option value="{{ $kitchen->id }}" @selected(($filters['kitchen_id'] ?? null) == $kitchen->id)>{{ $kitchen->name }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div class="form-field">
                 <label for="reason">Reason</label>
                 <select id="reason" name="reason">
                     <option value="">All</option>
@@ -72,9 +63,9 @@
                             <td>{{ $record->wastage_number }}</td>
                             <td>{{ $record->kitchen?->name }}</td>
                             <td>{{ $record->item?->name }}</td>
-                            <td>{{ $record->quantity }} {{ $record->unit?->abbreviation }} ({{ $record->base_quantity }} {{ $record->item?->baseUnit?->abbreviation }})</td>
+                            <td>{{ qty($record->quantity) }} {{ $record->unit?->abbreviation }} ({{ qty($record->base_quantity) }} {{ $record->item?->baseUnit?->abbreviation }})</td>
                             <td>{{ str($record->reason)->replace('_', ' ')->title() }}</td>
-                            <td>{{ $record->cost }}</td>
+                            <td>{{ inr($record->cost) }}</td>
                         </tr>
                     @empty
                         <tr>

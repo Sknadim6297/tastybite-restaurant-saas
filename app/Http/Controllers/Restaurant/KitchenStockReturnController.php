@@ -10,6 +10,7 @@ use App\Models\RestaurantAuditLog;
 use App\Models\RestaurantKitchen;
 use App\Models\SuperAdmin;
 use App\Models\User;
+use App\Services\DefaultKitchenService;
 use App\Services\KitchenDailyStockService;
 use App\Services\RestaurantAccessContext;
 use Illuminate\Http\RedirectResponse;
@@ -23,17 +24,20 @@ class KitchenStockReturnController extends Controller
 {
     public function __construct(
         private readonly KitchenDailyStockService $daily,
+        private readonly DefaultKitchenService $defaultKitchen,
     ) {}
 
     public function create(): View
     {
         $owner = $this->owner();
-        $kitchens = $this->activeKitchens($owner);
+        $kitchen = $this->defaultKitchen->ensureDefaultKitchen((int) $owner->restaurant_id);
+        $kitchens = collect([$kitchen]);
         [$items, $units, $itemsJson, $unitsJson] = $this->catalog($owner);
 
         return view('restaurant.kitchen-inventory.returns.create', [
             'user' => $owner,
             'restaurant' => $owner->restaurant,
+            'kitchen' => $kitchen,
             'kitchens' => $kitchens,
             'items' => $items,
             'units' => $units,
@@ -48,14 +52,8 @@ class KitchenStockReturnController extends Controller
     {
         abort_unless(! app(RestaurantAccessContext::class)->isSuperAdminAccess(), 403);
         $owner = $this->owner();
+        $kitchen = $this->defaultKitchen->requireDefaultKitchen((int) $owner->restaurant_id);
         $data = $request->validate([
-            'kitchen_id' => [
-                'required', 'integer',
-                Rule::exists('restaurant_kitchens', 'id')->where(fn ($q) => $q
-                    ->where('restaurant_id', $owner->restaurant_id)
-                    ->where('status', 'active')
-                    ->whereNull('archived_at')),
-            ],
             'business_date' => ['required', 'date'],
             'idempotency_key' => ['required', 'string', 'max:120'],
             'reason' => ['nullable', 'string', 'max:500'],
@@ -66,12 +64,13 @@ class KitchenStockReturnController extends Controller
                 Rule::exists('inventory_items', 'id')->where(fn ($q) => $q->where('restaurant_id', $owner->restaurant_id)),
             ],
             'items.*.unit_id' => [
-                'required', 'integer',
+                'nullable', 'integer',
                 Rule::exists('inventory_units', 'id')->where(fn ($q) => $q->where('restaurant_id', $owner->restaurant_id)),
             ],
             'items.*.quantity' => ['required', 'numeric', 'gt:0', 'decimal:0,6'],
             'items.*.notes' => ['nullable', 'string', 'max:500'],
         ]);
+        $data['kitchen_id'] = (int) $kitchen->id;
 
         $return = $this->daily->confirmReturn($owner, $data);
         $this->audit($owner, 'kitchen_stock_return_confirmed', 'kitchen_stock_return', $return->id, [
@@ -88,23 +87,22 @@ class KitchenStockReturnController extends Controller
     public function index(Request $request): View
     {
         $owner = $this->owner();
+        $kitchen = $this->defaultKitchen->ensureDefaultKitchen((int) $owner->restaurant_id);
         $filters = $request->validate([
-            'kitchen_id' => ['nullable', 'integer'],
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date'],
             'q' => ['nullable', 'string', 'max:80'],
         ]);
+        $filters['kitchen_id'] = (int) $kitchen->id;
 
         $query = KitchenStockReturn::query()
             ->where('restaurant_id', $owner->restaurant_id)
+            ->where('kitchen_id', (int) $kitchen->id)
             ->where('status', 'confirmed')
             ->with(['kitchen', 'sourceLocation', 'destinationLocation'])
             ->latest('business_date')
             ->latest('id');
 
-        if (! empty($filters['kitchen_id'])) {
-            $query->where('kitchen_id', (int) $filters['kitchen_id']);
-        }
         if (! empty($filters['from'])) {
             $query->whereDate('business_date', '>=', $filters['from']);
         }
@@ -119,10 +117,7 @@ class KitchenStockReturnController extends Controller
             'user' => $owner,
             'restaurant' => $owner->restaurant,
             'returns' => $query->paginate(20)->withQueryString(),
-            'kitchens' => RestaurantKitchen::query()
-                ->where('restaurant_id', $owner->restaurant_id)
-                ->orderBy('name')
-                ->get(['id', 'name', 'code']),
+            'kitchens' => collect([$kitchen]),
             'filters' => $filters,
         ]);
     }
@@ -156,14 +151,10 @@ class KitchenStockReturnController extends Controller
         $items = InventoryItem::query()
             ->where('restaurant_id', $owner->restaurant_id)
             ->where('status', 'active')
-            ->with(['baseUnit', 'purchaseUnit', 'consumptionUnit'])
+            ->with(['baseUnit'])
             ->orderBy('name')
             ->get();
-        $units = InventoryUnit::query()
-            ->where('restaurant_id', $owner->restaurant_id)
-            ->where('status', 'active')
-            ->orderBy('name')
-            ->get();
+        $units = collect();
 
         $itemsJson = $items->map(static function (InventoryItem $item): array {
             return [
@@ -171,22 +162,10 @@ class KitchenStockReturnController extends Controller
                 'name' => $item->name,
                 'base_unit_id' => $item->base_unit_id,
                 'base_unit' => $item->baseUnit?->abbreviation,
-                'unit_ids' => collect([
-                    $item->base_unit_id,
-                    $item->purchase_unit_id,
-                    $item->consumption_unit_id,
-                ])->filter()->unique()->values()->all(),
             ];
         })->values()->all();
 
-        $unitsJson = $units->map(static function (InventoryUnit $unit): array {
-            return [
-                'id' => $unit->id,
-                'name' => $unit->name,
-                'abbreviation' => $unit->abbreviation,
-                'dimension' => $unit->dimension,
-            ];
-        })->values()->all();
+        $unitsJson = [];
 
         return [$items, $units, $itemsJson, $unitsJson];
     }

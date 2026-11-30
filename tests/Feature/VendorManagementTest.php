@@ -73,11 +73,12 @@ class VendorManagementTest extends TestCase
             ->assertSee('Vendor overview')
             ->assertSee('Total vendors')
             ->assertSee('No purchase orders yet')
-            ->assertSee('Vendor Management')
+            ->assertSee('Vendor &amp; Purchase', false)
             ->assertSee(route('restaurant.vendors.index'))
-            ->assertSee('bi bi-speedometer2', false)
+            ->assertSee('Vendor Master')
+            ->assertSee('Direct Purchase')
             ->assertSee('bi bi-people', false)
-            ->assertSee('bi bi-person-plus', false)
+            ->assertSee('bi bi-cart-plus', false)
             ->assertSee('bi bi-clipboard', false)
             ->assertSee('bi bi-box-seam', false);
 
@@ -116,34 +117,32 @@ class VendorManagementTest extends TestCase
             ->assertDontSee('123456789012');
     }
 
-    public function test_vendor_form_omits_removed_fields_and_includes_all_indian_states(): void
+    public function test_vendor_form_includes_simplified_business_fields(): void
     {
         $this->get(route('restaurant.vendors.create'))
             ->assertOk()
-            ->assertSee('Basic Information')
-            ->assertSee('Contact Information')
-            ->assertSee('Address Details')
-            ->assertSee('Bank &amp; Payment Details', false)
-            ->assertSee('placeholder="Select State"', false)
+            ->assertSee('Vendor Master')
+            ->assertSee('name="business_name"', false)
+            ->assertSee('name="gstin"', false)
+            ->assertSee('name="opening_balance"', false)
             ->assertSee('value="Maharashtra"', false)
-            ->assertSee('value="Dadra and Nagar Haveli and Daman and Diu"', false)
-            ->assertDontSee('name="business_name"', false)
-            ->assertDontSee('name="gstin"', false)
             ->assertDontSee('name="registration_number"', false)
             ->assertDontSee('name="credit_limit"', false)
-            ->assertDontSee('name="opening_balance"', false);
+            ->assertDontSee('Bank &amp; Payment Details', false);
     }
 
-    public function test_vendor_state_validation_shows_a_clear_error_for_unknown_values(): void
+    public function test_vendor_state_accepts_free_text_values(): void
     {
-        $this->from(route('restaurant.vendors.create'))
-            ->post(route('restaurant.vendors.store'), $this->vendorData(['state' => 'Atlantis']))
-            ->assertRedirect(route('restaurant.vendors.create'))
-            ->assertSessionHasErrors('state');
+        $this->post(route('restaurant.vendors.store'), $this->vendorData([
+            'state' => 'Atlantis',
+            'mobile' => '9888777666',
+        ]))->assertRedirect();
 
-        $this->get(route('restaurant.vendors.create'))
-            ->assertSee('Select a valid Indian state or union territory.')
-            ->assertSee('aria-invalid="true"', false);
+        $this->assertDatabaseHas('vendors', [
+            'restaurant_id' => $this->restaurant->id,
+            'mobile' => '9888777666',
+            'state' => 'Atlantis',
+        ]);
     }
 
     public function test_legacy_vendor_profile_values_are_preserved_and_state_can_be_updated(): void
@@ -161,25 +160,18 @@ class VendorManagementTest extends TestCase
         $this->get(route('restaurant.vendors.edit', $vendor))
             ->assertOk()
             ->assertSee('value="Legacy State Name"', false)
-            ->assertSee('value="fresh@upi"', false)
-            ->assertDontSee('Historic Business Name');
-        $this->get(route('restaurant.vendors.show', $vendor))
-            ->assertOk()
-            ->assertSee('Legacy State Name')
-            ->assertSee('fresh@upi')
-            ->assertDontSee('Historic Business Name')
-            ->assertDontSee('29ABCDE1234F1Z5')
-            ->assertDontSee('REG-12345')
-            ->assertDontSee('2500.00');
+            ->assertSee('value="Historic Business Name"', false)
+            ->assertSee('value="29ABCDE1234F1Z5"', false);
 
         $this->put(route('restaurant.vendors.update', $vendor), $this->vendorData([
             'state' => 'Maharashtra',
+            'business_name' => 'Historic Business Name',
+            'gstin' => '29ABCDE1234F1Z5',
             'upi_id' => '',
         ]))->assertRedirect(route('restaurant.vendors.show', $vendor));
 
         $updated = $vendor->fresh();
         $this->assertSame('Maharashtra', $updated->state);
-        $this->assertNull($updated->upi_id);
         $this->assertSame('Historic Business Name', $updated->business_name);
         $this->assertSame('29ABCDE1234F1Z5', $updated->gstin);
         $this->assertSame('REG-12345', $updated->registration_number);

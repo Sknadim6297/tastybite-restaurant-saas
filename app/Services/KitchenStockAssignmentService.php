@@ -21,6 +21,7 @@ class KitchenStockAssignmentService
 {
     public function __construct(
         private readonly InventoryStockService $stock,
+        private readonly MainStoreLocationService $mainStore,
     ) {}
 
     /**
@@ -33,50 +34,7 @@ class KitchenStockAssignmentService
 
     public function resolveMainStoreLocation(int $restaurantId): InventoryLocation
     {
-        $settingsLocationId = DB::table('inventory_settings')
-            ->where('restaurant_id', $restaurantId)
-            ->value('default_location_id');
-
-        if ($settingsLocationId) {
-            $configured = InventoryLocation::query()
-                ->where('restaurant_id', $restaurantId)
-                ->where('id', $settingsLocationId)
-                ->where('status', 'active')
-                ->first();
-            if ($configured && ! $configured->isKitchen()) {
-                return $configured;
-            }
-        }
-
-        $store = InventoryLocation::query()
-            ->where('restaurant_id', $restaurantId)
-            ->where('status', 'active')
-            ->where(function ($query): void {
-                $query->where('location_kind', 'store')->orWhereNull('location_kind');
-            })
-            ->orderBy('id')
-            ->first();
-
-        if ($store) {
-            return $store;
-        }
-
-        $fallback = InventoryLocation::query()
-            ->where('restaurant_id', $restaurantId)
-            ->where('status', 'active')
-            ->where(function ($query): void {
-                $query->whereNull('location_kind')->orWhere('location_kind', '!=', 'kitchen');
-            })
-            ->orderBy('id')
-            ->first();
-
-        if (! $fallback) {
-            throw ValidationException::withMessages([
-                'source_location_id' => 'Create an active Main Store inventory location before assigning stock to a kitchen.',
-            ]);
-        }
-
-        return $fallback;
+        return $this->mainStore->ensureMainStore($restaurantId);
     }
 
     public function availableBaseQuantity(InventoryItem $item, InventoryLocation $location): string
@@ -147,6 +105,7 @@ class KitchenStockAssignmentService
                 'status' => 'confirmed',
                 'idempotency_key' => $payload['idempotency_key'],
                 'notes' => $payload['notes'] ?? null,
+                'received_by' => $payload['received_by'] ?? null,
                 'created_by' => $actor->id,
                 'confirmed_by' => $actor->id,
                 'confirmed_at' => now(),
@@ -313,10 +272,9 @@ class KitchenStockAssignmentService
         $seen = [];
         foreach (array_values($items) as $index => $row) {
             $itemId = (int) ($row['inventory_item_id'] ?? 0);
-            $unitId = (int) ($row['unit_id'] ?? 0);
             $quantity = (string) ($row['quantity'] ?? '');
-            if ($itemId <= 0 || $unitId <= 0) {
-                throw ValidationException::withMessages(["items.$index.inventory_item_id" => 'Each line needs an inventory item and unit.']);
+            if ($itemId <= 0) {
+                throw ValidationException::withMessages(["items.$index.inventory_item_id" => 'Each line needs an inventory item.']);
             }
             if (isset($seen[$itemId])) {
                 throw ValidationException::withMessages(["items.$index.inventory_item_id" => 'Duplicate items are not allowed in one assignment. Combine quantities instead.']);
@@ -327,6 +285,7 @@ class KitchenStockAssignmentService
                 ->where('restaurant_id', $actor->restaurant_id)
                 ->where('status', 'active')
                 ->findOrFail($itemId);
+            $unitId = (int) $item->base_unit_id;
 
             try {
                 $amount = BigDecimal::of($quantity);
@@ -337,12 +296,7 @@ class KitchenStockAssignmentService
                 throw ValidationException::withMessages(["items.$index.quantity" => 'Quantity must be greater than zero.']);
             }
 
-            $baseQuantity = $this->stock->convertQuantity(
-                (int) $actor->restaurant_id,
-                $amount->toScale(6, RoundingMode::HALF_UP)->__toString(),
-                $unitId,
-                (int) $item->base_unit_id,
-            );
+            $baseQuantity = $amount->toScale(6, RoundingMode::HALF_UP)->__toString();
             $available = $this->availableBaseQuantity($item, $source);
             if (BigDecimal::of($available)->isLessThan(BigDecimal::of($baseQuantity))) {
                 throw ValidationException::withMessages([

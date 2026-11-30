@@ -50,9 +50,9 @@
                         <tr>
                             <td>{{ $line->line_no }}</td>
                             <td>{{ $line->item?->name }}</td>
-                            <td>{{ $line->quantity }}</td>
+                            <td>{{ qty($line->quantity) }}</td>
                             <td>{{ $line->unit?->abbreviation }}</td>
-                            <td>{{ $line->base_quantity }} {{ $line->item?->baseUnit?->abbreviation }}</td>
+                            <td>{{ qty($line->base_quantity) }} {{ $line->item?->baseUnit?->abbreviation }}</td>
                             <td>{{ $line->line_cost }}</td>
                             <td>{{ $line->remarks }}</td>
                         </tr>
