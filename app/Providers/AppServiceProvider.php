@@ -16,7 +16,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Ensure display helpers are always available (composer files autoload can lag behind OPcache/web SAPI).
+        require_once app_path('helpers.php');
     }
 
     /**
