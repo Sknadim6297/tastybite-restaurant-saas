@@ -81,7 +81,7 @@ class KitchenStockReturnController extends Controller
 
         return redirect()
             ->route('restaurant.kitchen-inventory.returns.show', $return)
-            ->with('status', 'Kitchen stock return confirmed.');
+            ->with('status', 'Stock returned from Kitchen to Main Store.');
     }
 
     public function index(Request $request): View

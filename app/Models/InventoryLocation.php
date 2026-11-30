@@ -18,4 +18,12 @@ class InventoryLocation extends Model
     {
         return ($this->location_kind ?? 'store') === 'kitchen';
     }
+
+    /**
+     * Owner-facing label (Main Store / Kitchen). Does not change stored name.
+     */
+    public function displayName(): string
+    {
+        return $this->isKitchen() ? 'Kitchen' : 'Main Store';
+    }
 }

@@ -35,9 +35,8 @@ class DefaultKitchenService
             $active = $this->activeKitchens($restaurantId);
             if ($active->count() > 1) {
                 throw ValidationException::withMessages([
-                    'kitchen' => 'Multiple active kitchens exist for this restaurant ('
-                        .$active->pluck('name')->implode(', ')
-                        .'). Preserve historical stock and reconcile kitchens before using the single-kitchen workflow.',
+                    'kitchen' => 'Multiple active kitchens exist for this restaurant. '
+                        .'Preserve historical stock and reconcile kitchens before using the single-kitchen workflow.',
                 ]);
             }
 

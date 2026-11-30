@@ -312,7 +312,7 @@ class KitchenStockAssignmentController extends Controller
         return response()->json([
             'inventory_item_id' => $item->id,
             'location_id' => $location->id,
-            'location_name' => $location->name,
+            'location_name' => $location->displayName(),
             'available_base_quantity' => qty($available),
             'base_unit' => $item->baseUnit?->abbreviation,
             'base_unit_id' => $item->base_unit_id,

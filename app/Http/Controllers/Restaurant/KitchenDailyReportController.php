@@ -61,16 +61,16 @@ class KitchenDailyReportController extends Controller
             $out = fopen('php://output', 'w');
             fputcsv($out, ['Type', 'Reference', 'Date', 'Kitchen', 'Item', 'Qty (base)', 'Value / cost']);
             foreach ($report['consumptionLines'] as $row) {
-                fputcsv($out, ['Consumption', $row->consumption_number, $row->business_date, $row->kitchen_name, $row->item_name, $row->base_quantity, $row->line_cost]);
+                fputcsv($out, ['Consumption', $row->consumption_number, $row->business_date, \App\Support\StockAreaDisplay::kitchen(), $row->item_name, $row->base_quantity, $row->line_cost]);
             }
             foreach ($report['wastageLines'] as $row) {
-                fputcsv($out, ['Wastage', $row->wastage_number, $row->business_date, $row->kitchen_name, $row->item_name, $row->base_quantity, $row->cost]);
+                fputcsv($out, ['Wastage', $row->wastage_number, $row->business_date, \App\Support\StockAreaDisplay::kitchen(), $row->item_name, $row->base_quantity, $row->cost]);
             }
             foreach ($report['returnLines'] as $row) {
-                fputcsv($out, ['Return', $row->return_number, $row->business_date, $row->kitchen_name, $row->item_name, $row->base_quantity, '']);
+                fputcsv($out, ['Return', $row->return_number, $row->business_date, \App\Support\StockAreaDisplay::kitchen(), $row->item_name, $row->base_quantity, '']);
             }
             foreach ($report['closings'] as $row) {
-                fputcsv($out, ['Closing', $row->closing_number, $row->business_date, $row->kitchen_name, '(all items)', '', $row->total_value]);
+                fputcsv($out, ['Closing', $row->closing_number, $row->business_date, \App\Support\StockAreaDisplay::kitchen(), '(all items)', '', $row->total_value]);
             }
             fclose($out);
         }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
@@ -230,7 +230,7 @@ class KitchenDailyReportController extends Controller
             return (object) [
                 'closing_number' => $closing->closing_number,
                 'business_date' => $closing->business_date?->format('Y-m-d'),
-                'kitchen_name' => $closing->kitchen?->name,
+                'kitchen_name' => \App\Support\StockAreaDisplay::kitchen(),
                 'status' => $closing->status,
                 'total_value' => $totalValue,
             ];

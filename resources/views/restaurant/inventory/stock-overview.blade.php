@@ -17,7 +17,7 @@
     </div>
 
     <section class="panel-card" style="margin-bottom:1rem;">
-        <p style="margin:0;">Default store: <strong>{{ $mainStore->name }}</strong> · Kitchen stock is assigned separately and does not reduce restaurant totals until consumed.</p>
+        <p style="margin:0;">Default store: <strong>{{ stock_area($mainStore) }}</strong> · Kitchen stock is assigned separately and does not reduce restaurant totals until consumed.</p>
     </section>
 
     <section class="panel-card">
@@ -30,7 +30,7 @@
                         <th>Unit</th>
                         <th>Opening</th>
                         <th>Purchased</th>
-                        <th>Assigned to kitchens</th>
+                        <th>Assigned to Kitchen</th>
                         <th>Returned</th>
                         <th>Main Store available</th>
                         <th>Total kitchen stock</th>

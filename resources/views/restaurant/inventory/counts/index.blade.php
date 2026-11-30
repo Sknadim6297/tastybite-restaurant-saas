@@ -13,7 +13,7 @@
             <div class="form-grid stock-count-fields">
                 <div class="form-field">
                     <label for="location">Stock location</label>
-                    <select id="location" name="location_id" required>@foreach($locations as $location)<option value="{{ $location->id }}">{{ $location->name }}</option>@endforeach</select>
+                    <select id="location" name="location_id" required>@foreach($locations as $location)<option value="{{ $location->id }}">{{ stock_area($location) }}</option>@endforeach</select>
                 </div>
                 <div class="form-field">
                     <label for="counted_at">Count date</label>
@@ -30,7 +30,7 @@
         </form>
     </section>
     <section class="panel-card"><div class="table-shell"><table class="data-table"><thead><tr><th>Count</th><th>Location</th><th>Started</th><th>Status</th><th>Action</th></tr></thead><tbody>
-        @forelse($counts as $count)<tr><td>{{ $count->count_number }}</td><td>{{ $locations->firstWhere('id', $count->location_id)?->name ?? '—' }}</td><td>{{ \Illuminate\Support\Carbon::parse($count->counted_at)->format('M j, Y H:i') }}</td><td><span class="status-badge {{ $count->status === 'posted' ? 'status-badge-success' : 'status-badge-warning' }}">{{ ucfirst($count->status) }}</span></td><td><a href="{{ route('restaurant.inventory.counts.show', $count->id) }}">{{ $count->status === 'posted' ? 'View' : 'Continue' }}</a></td></tr>
+        @forelse($counts as $count)<tr><td>{{ $count->count_number }}</td><td>{{ stock_area($locations->firstWhere('id', $count->location_id)) }}</td><td>{{ \Illuminate\Support\Carbon::parse($count->counted_at)->format('M j, Y H:i') }}</td><td><span class="status-badge {{ $count->status === 'posted' ? 'status-badge-success' : 'status-badge-warning' }}">{{ ucfirst($count->status) }}</span></td><td><a href="{{ route('restaurant.inventory.counts.show', $count->id) }}">{{ $count->status === 'posted' ? 'View' : 'Continue' }}</a></td></tr>
         @empty<tr><td colspan="5"><div class="empty-state"><h3>No stock counts yet</h3><p>Start a count to compare physical quantities with current stock.</p></div></td></tr>@endforelse
     </tbody></table></div>@if($counts->hasPages())<div class="page-tools pagination-tools">{{ $counts->links() }}</div>@endif</section>
 @endsection

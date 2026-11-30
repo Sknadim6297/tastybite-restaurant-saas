@@ -61,7 +61,7 @@
                     <tr>
                         <td>{{ $closing->business_date }}</td>
                         <td>{{ $closing->closing_number }}</td>
-                        <td>{{ $closing->kitchen_name }}</td>
+                        <td>{{ \App\Support\StockAreaDisplay::kitchen() }}</td>
                         <td>{{ $closing->status }}</td>
                         <td>{{ inr($closing->total_value) }}</td>
                     </tr>

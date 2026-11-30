@@ -8,7 +8,7 @@
         <div>
             <span class="eyebrow">Kitchen inventory</span>
             <h1>Kitchen stock balance</h1>
-            <p>Current on-hand quantities held at kitchen inventory locations after material issues.</p>
+            <p>Current on-hand quantities held in Kitchen after stock transfers from Main Store.</p>
         </div>
     </div>
 
@@ -38,8 +38,8 @@
                 <tbody>
                     @forelse($balances as $row)
                         <tr>
-                            <td>{{ $row->kitchen_name }}</td>
-                            <td>{{ $row->location_name }}</td>
+                            <td>{{ \App\Support\StockAreaDisplay::kitchen() }}</td>
+                            <td>{{ stock_area($row->location_name) }}</td>
                             <td>{{ $row->item_name }} <span class="muted">({{ $row->item_code }})</span></td>
                             <td>{{ qty($row->quantity) }} {{ $row->unit_abbr }}</td>
                             <td>{{ inr($row->average_unit_cost, 6) }}</td>

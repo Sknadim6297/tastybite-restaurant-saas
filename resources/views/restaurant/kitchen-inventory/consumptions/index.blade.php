@@ -59,8 +59,8 @@
                         <tr>
                             <td>{{ $consumption->business_date?->format('M j, Y') }}</td>
                             <td>{{ $consumption->consumption_number }}</td>
-                            <td>{{ $consumption->kitchen?->name }}</td>
-                            <td>{{ $consumption->location?->name }}</td>
+                            <td>{{ stock_area($consumption->kitchen) }}</td>
+                            <td>{{ stock_area($consumption->location) }}</td>
                             <td><span class="status-pill status-{{ $consumption->status }}">{{ str($consumption->status)->title() }}</span></td>
                             <td class="table-actions">
                                 <a href="{{ route('restaurant.kitchen-inventory.consumptions.show', $consumption) }}">View</a>

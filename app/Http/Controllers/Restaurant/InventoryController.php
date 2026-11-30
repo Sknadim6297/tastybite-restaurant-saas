@@ -487,14 +487,14 @@ class InventoryController extends Controller
 
         return redirect()
             ->route('restaurant.inventory.stock.overview')
-            ->with('status', 'Stock locations are managed automatically. Main Store and kitchen stores are created for you.');
+            ->with('status', 'Stock locations are managed automatically. Main Store and Kitchen are created for you.');
     }
 
     public function storeLocation(Request $request): RedirectResponse
     {
         return redirect()
             ->route('restaurant.inventory.stock.overview')
-            ->with('status', 'Manual stock location creation is disabled. Main Store and kitchens create locations automatically.')
+            ->with('status', 'Manual stock location creation is disabled. Main Store and Kitchen are created automatically.')
             ->with('toast_type', 'warning');
     }
 
@@ -1370,7 +1370,7 @@ class InventoryController extends Controller
                     $value = BigDecimal::of((string) $balance->quantity)
                         ->multipliedBy((string) $balance->average_unit_cost)->toScale(2, RoundingMode::HALF_UP);
                     $rows[] = [
-                        $item->name, $item->category->name, $balance->location->name,
+                        $item->name, $item->category->name, stock_area($balance->location),
                         $balance->quantity, $item->baseUnit->abbreviation, $balance->average_unit_cost,
                         $value->__toString(), $item->reorder_level,
                     ];
@@ -1417,7 +1417,7 @@ class InventoryController extends Controller
                     'batch.expires_at', 'batch.available_quantity',
                 ]);
             foreach ($batches as $batch) {
-                $rows[] = [$batch->name, $batch->batch_number, $batch->location_name, $batch->expires_at, $batch->available_quantity];
+                $rows[] = [$batch->name, $batch->batch_number, stock_area($batch->location_name), $batch->expires_at, $batch->available_quantity];
             }
         } elseif ($report === 'counts') {
             $headers = ['Count', 'Date', 'Item', 'Location ID', 'Expected', 'Counted', 'Variance'];
@@ -1464,7 +1464,7 @@ class InventoryController extends Controller
             $headers = ['Date', 'Reference', 'Item', 'Location', 'Movement', 'Quantity In', 'Quantity Out', 'Unit Cost', 'Value'];
             foreach ($movements as $movement) {
                 $rows[] = [$movement->occurred_at->toDateTimeString(), $movement->reference ?: $movement->movement_number,
-                    $movement->item->name, $movement->location->name, $movement->movement_type,
+                    $movement->item->name, stock_area($movement->location), $movement->movement_type,
                     $movement->quantity_in, $movement->quantity_out, $movement->unit_cost, $movement->value];
             }
         }

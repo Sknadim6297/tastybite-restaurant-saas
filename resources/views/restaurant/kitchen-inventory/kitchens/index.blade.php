@@ -30,9 +30,9 @@
                 <tbody>
                     @forelse($kitchens as $kitchen)
                         <tr>
-                            <td>{{ $kitchen->name }}</td>
-                            <td>{{ $kitchen->code }}</td>
-                            <td>{{ $kitchen->location?->name }} <span class="muted">({{ $kitchen->location?->code }})</span></td>
+                            <td>{{ stock_area($kitchen) }}</td>
+                            <td>—</td>
+                            <td>{{ stock_area($kitchen->location) }}</td>
                             <td><span class="status-pill status-{{ $kitchen->status }}">{{ str($kitchen->status)->title() }}</span></td>
                             <td class="table-actions">
                                 <a href="{{ route('restaurant.kitchen-inventory.kitchens.edit', $kitchen) }}">Edit</a>

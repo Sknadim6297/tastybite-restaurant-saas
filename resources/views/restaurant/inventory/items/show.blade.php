@@ -52,7 +52,7 @@
             <div class="panel-heading"><div><h2>Location balances</h2><p>Available quantity and weighted average cost by location.</p></div></div>
             <div class="table-shell"><table class="data-table"><thead><tr><th>Location</th><th>Quantity</th><th>Average cost</th><th>Value</th></tr></thead><tbody>
                 @forelse($item->balances as $balance)
-                    <tr><td>{{ $balance->location->name }}</td><td>{{ qty($balance->quantity) }} {{ $item->baseUnit->abbreviation }}</td><td>{{ inr($balance->average_unit_cost, 6) }}</td><td>{{ inr(\Brick\Math\BigDecimal::of((string) $balance->quantity)->multipliedBy((string) $balance->average_unit_cost)) }}</td></tr>
+                    <tr><td>{{ stock_area($balance->location) }}</td><td>{{ qty($balance->quantity) }} {{ $item->baseUnit->abbreviation }}</td><td>{{ inr($balance->average_unit_cost, 6) }}</td><td>{{ inr(\Brick\Math\BigDecimal::of((string) $balance->quantity)->multipliedBy((string) $balance->average_unit_cost)) }}</td></tr>
                 @empty<tr><td colspan="4"><div class="empty-state"><h3>No stock balances</h3><p>Record opening stock or a receipt to create a balance.</p></div></td></tr>@endforelse
             </tbody></table></div>
         </section>
@@ -62,7 +62,7 @@
         <section class="panel-card">
             <div class="panel-heading"><div><h2>Tracked batches</h2><p>Lot-level quantity and expiry details.</p></div></div>
             <div class="table-shell"><table class="data-table"><thead><tr><th>Batch</th><th>Location</th><th>Received</th><th>Available</th><th>Manufactured</th><th>Expires</th></tr></thead><tbody>
-                @forelse($batches as $batch)<tr><td>{{ $batch->batch_number }}</td><td>{{ $batch->location_name }}</td><td>{{ qty($batch->received_quantity) }}</td><td>{{ qty($batch->available_quantity) }}</td><td>{{ $batch->manufactured_at ?: '—' }}</td><td>{{ $batch->expires_at ?: '—' }}</td></tr>
+                @forelse($batches as $batch)<tr><td>{{ $batch->batch_number }}</td><td>{{ stock_area($batch->location_name) }}</td><td>{{ qty($batch->received_quantity) }}</td><td>{{ qty($batch->available_quantity) }}</td><td>{{ $batch->manufactured_at ?: '—' }}</td><td>{{ $batch->expires_at ?: '—' }}</td></tr>
                 @empty<tr><td colspan="6"><div class="empty-state"><h3>No batches recorded</h3></div></td></tr>@endforelse
             </tbody></table></div>
         </section>
@@ -72,7 +72,7 @@
         <section class="panel-card">
             <div class="panel-heading"><div><h2>Recent movements</h2><p>Latest immutable ledger entries for this item.</p></div><a href="{{ route('restaurant.inventory.ledger', ['item_id' => $item->id]) }}">Full ledger</a></div>
             <div class="table-shell"><table class="data-table"><thead><tr><th>Date</th><th>Reference</th><th>Location</th><th>Type</th><th>In</th><th>Out</th></tr></thead><tbody>
-                @forelse($movements as $movement)<tr><td>{{ $movement->occurred_at->format('M j, Y H:i') }}</td><td>{{ $movement->reference ?: $movement->movement_number }}</td><td>{{ $movement->location->name }}</td><td>{{ str($movement->movement_type)->replace('_', ' ')->title() }}</td><td>{{ qty($movement->quantity_in) }}</td><td>{{ qty($movement->quantity_out) }}</td></tr>
+                @forelse($movements as $movement)<tr><td>{{ $movement->occurred_at->format('M j, Y H:i') }}</td><td>{{ $movement->reference ?: $movement->movement_number }}</td><td>{{ stock_area($movement->location) }}</td><td>{{ str($movement->movement_type)->replace('_', ' ')->title() }}</td><td>{{ qty($movement->quantity_in) }}</td><td>{{ qty($movement->quantity_out) }}</td></tr>
                 @empty<tr><td colspan="6"><div class="empty-state"><h3>No movement history</h3></div></td></tr>@endforelse
             </tbody></table></div>
         </section>

@@ -17,9 +17,9 @@
 
     <section class="panel-card">
         <div class="detail-grid">
-            <div class="detail-item"><span>Kitchen</span><strong>{{ $return->kitchen?->name }}</strong></div>
-            <div class="detail-item"><span>From</span><strong>{{ $return->sourceLocation?->name }}</strong></div>
-            <div class="detail-item"><span>To</span><strong>{{ $return->destinationLocation?->name }}</strong></div>
+            <div class="detail-item"><span>Kitchen</span><strong>{{ stock_area($return->kitchen) }}</strong></div>
+            <div class="detail-item"><span>From</span><strong>{{ stock_area($return->sourceLocation) }}</strong></div>
+            <div class="detail-item"><span>To</span><strong>{{ stock_area($return->destinationLocation) }}</strong></div>
             <div class="detail-item"><span>Confirmed</span><strong>{{ $return->confirmed_at?->format('M j, Y g:i A') ?? '—' }}</strong></div>
             @if($return->reason)
                 <div class="detail-item"><span>Reason</span><strong>{{ $return->reason }}</strong></div>

@@ -45,4 +45,12 @@ class RestaurantKitchen extends Model
     {
         return $this->status === 'active' && $this->archived_at === null;
     }
+
+    /**
+     * Owner-facing label. Every restaurant has one operational Kitchen.
+     */
+    public function displayName(): string
+    {
+        return 'Kitchen';
+    }
 }

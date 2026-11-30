@@ -29,7 +29,7 @@
     <div class="meta">
         Material Issue Slip {{ $assignment->slip_number }} · Assignment {{ $assignment->assignment_number }}<br>
         Business date {{ $assignment->business_date?->format('M j, Y') }} · Status {{ str($assignment->status)->title() }}<br>
-        From {{ $assignment->sourceLocation?->name }} → {{ $assignment->destinationLocation?->name }} ({{ $assignment->kitchen?->name }})
+        {{ stock_transfer_direction($assignment->sourceLocation, $assignment->destinationLocation) }}
     </div>
 
     <table>

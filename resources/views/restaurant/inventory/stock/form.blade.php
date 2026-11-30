@@ -58,8 +58,8 @@
         <form method="POST" action="{{ route('restaurant.inventory.stock.transfers.store') }}" class="form-stack"><section class="panel-card"><div class="form-grid">@csrf
             <input type="hidden" name="idempotency_key" value="{{ $idempotencyKey }}">
             <div class="form-field"><label for="item">Item</label><select id="item" name="inventory_item_id" required>@foreach($items as $item)<option value="{{ $item->id }}">{{ $item->item_code }} · {{ $item->name }} ({{ $item->baseUnit->abbreviation }})</option>@endforeach</select></div>
-            <div class="form-field"><label for="source">Source location</label><select id="source" name="source_location_id" required>@foreach($locations as $location)<option value="{{ $location->id }}">{{ $location->name }}</option>@endforeach</select></div>
-            <div class="form-field"><label for="destination">Destination location</label><select id="destination" name="destination_location_id" required>@foreach($locations as $location)<option value="{{ $location->id }}">{{ $location->name }}</option>@endforeach</select></div>
+            <div class="form-field"><label for="source">Source location</label><select id="source" name="source_location_id" required>@foreach($locations as $location)<option value="{{ $location->id }}">{{ stock_area($location) }}</option>@endforeach</select></div>
+            <div class="form-field"><label for="destination">Destination location</label><select id="destination" name="destination_location_id" required>@foreach($locations as $location)<option value="{{ $location->id }}">{{ stock_area($location) }}</option>@endforeach</select></div>
             <div class="form-field"><label for="quantity">Quantity</label><input id="quantity" type="number" min="0.000001" step="0.000001" name="quantity" required></div>
             <div class="form-field"><label for="occurred_at">Transfer date</label><input id="occurred_at" type="datetime-local" name="occurred_at" value="{{ now()->format('Y-m-d\TH:i') }}" required></div>
             <div class="form-field form-field-full"><label for="notes">Notes</label><textarea id="notes" name="notes" rows="3"></textarea></div>

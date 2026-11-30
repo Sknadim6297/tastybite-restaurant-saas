@@ -1,6 +1,7 @@
 <?php
 
 use App\Support\NumberDisplay;
+use App\Support\StockAreaDisplay;
 
 if (! function_exists('qty')) {
     /**
@@ -29,5 +30,25 @@ if (! function_exists('inr')) {
     function inr(mixed $value, int $maxScale = 2): string
     {
         return NumberDisplay::inr($value, $maxScale);
+    }
+}
+
+if (! function_exists('stock_area')) {
+    /**
+     * Owner-facing stock area label: Main Store or Kitchen.
+     */
+    function stock_area(mixed $value = null, ?string $locationKind = null): string
+    {
+        return StockAreaDisplay::label($value, $locationKind);
+    }
+}
+
+if (! function_exists('stock_transfer_direction')) {
+    /**
+     * Owner-facing transfer direction, e.g. Main Store → Kitchen.
+     */
+    function stock_transfer_direction(mixed $from, mixed $to): string
+    {
+        return StockAreaDisplay::direction($from, $to);
     }
 }

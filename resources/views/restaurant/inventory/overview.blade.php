@@ -50,7 +50,7 @@
             <div class="panel-heading"><div><h2>Expiring batches</h2><p>Available lots expiring soon.</p></div><a href="{{ route('restaurant.inventory.batches') }}">All batches</a></div>
             <div class="table-shell"><table class="data-table"><thead><tr><th>Item / Batch</th><th>Location</th><th>Available</th><th>Expires</th></tr></thead><tbody>
                 @forelse($expiring as $batch)
-                    <tr><td><strong>{{ $batch->item_name }}</strong><small>{{ $batch->batch_number }}</small></td><td>{{ $batch->location_name }}</td><td>{{ qty($batch->available_quantity) }}</td><td>{{ \Illuminate\Support\Carbon::parse($batch->expires_at)->format('M j, Y') }}</td></tr>
+                    <tr><td><strong>{{ $batch->item_name }}</strong><small>{{ $batch->batch_number }}</small></td><td>{{ stock_area($batch->location_name) }}</td><td>{{ qty($batch->available_quantity) }}</td><td>{{ \Illuminate\Support\Carbon::parse($batch->expires_at)->format('M j, Y') }}</td></tr>
                 @empty<tr><td colspan="4"><div class="empty-state"><h3>No expiring batches</h3><p>Tracked batches will appear here.</p></div></td></tr>@endforelse
             </tbody></table></div>
         </section>
@@ -78,7 +78,7 @@
         <div class="panel-heading"><div><h2>Recent stock movements</h2><p>Immutable ledger entries across all locations.</p></div><a href="{{ route('restaurant.inventory.ledger') }}">Open stock ledger</a></div>
         <div class="table-shell"><table class="data-table"><thead><tr><th>Date</th><th>Reference</th><th>Item</th><th>Location</th><th>Movement</th><th>In</th><th>Out</th></tr></thead><tbody>
             @forelse($recentMovements as $movement)
-                <tr><td>{{ $movement->occurred_at->format('M j, Y H:i') }}</td><td>{{ $movement->reference ?: $movement->movement_number }}</td><td>{{ $movement->item->name }}</td><td>{{ $movement->location->name }}</td><td>{{ str($movement->movement_type)->replace('_', ' ')->title() }}</td><td>{{ qty($movement->quantity_in) }}</td><td>{{ qty($movement->quantity_out) }}</td></tr>
+                <tr><td>{{ $movement->occurred_at->format('M j, Y H:i') }}</td><td>{{ $movement->reference ?: $movement->movement_number }}</td><td>{{ $movement->item->name }}</td><td>{{ stock_area($movement->location) }}</td><td>{{ str($movement->movement_type)->replace('_', ' ')->title() }}</td><td>{{ qty($movement->quantity_in) }}</td><td>{{ qty($movement->quantity_out) }}</td></tr>
             @empty<tr><td colspan="7"><div class="empty-state"><h3>No stock movements yet</h3><p>Opening stock and receipts will appear here.</p><a class="button button-secondary" href="{{ route('restaurant.inventory.stock.create', ['kind' => 'opening']) }}">Record opening stock</a></div></td></tr>@endforelse
         </tbody></table></div>
     </section>

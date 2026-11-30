@@ -8,7 +8,7 @@
         <div>
             <span class="eyebrow">Kitchen returns</span>
             <h1>Return history</h1>
-            <p>Stock transferred from kitchens back to Main Store.</p>
+            <p>Stock transferred from Kitchen back to Main Store.</p>
         </div>
         <div class="page-actions">
             <a class="button button-primary" href="{{ route('restaurant.kitchen-inventory.returns.create') }}">New return</a>
@@ -51,8 +51,8 @@
                         <tr>
                             <td>{{ $return->business_date?->format('M j, Y') }}</td>
                             <td>{{ $return->return_number }}</td>
-                            <td>{{ $return->kitchen?->name }}</td>
-                            <td>{{ $return->sourceLocation?->name }} → {{ $return->destinationLocation?->name }}</td>
+                            <td>{{ stock_area($return->kitchen) }}</td>
+                            <td>{{ stock_transfer_direction($return->sourceLocation, $return->destinationLocation) }}</td>
                             <td>{{ $return->reason ?: '—' }}</td>
                             <td class="table-actions">
                                 <a href="{{ route('restaurant.kitchen-inventory.returns.show', $return) }}">View</a>

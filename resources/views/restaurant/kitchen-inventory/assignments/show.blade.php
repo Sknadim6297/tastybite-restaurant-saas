@@ -19,9 +19,9 @@
 
     <section class="panel-card">
         <div class="detail-grid">
-            <div class="detail-item"><span>Kitchen</span><strong>{{ $assignment->kitchen?->name }}</strong></div>
-            <div class="detail-item"><span>Source</span><strong>{{ $assignment->sourceLocation?->name }}</strong></div>
-            <div class="detail-item"><span>Destination</span><strong>{{ $assignment->destinationLocation?->name }}</strong></div>
+            <div class="detail-item"><span>Kitchen</span><strong>{{ stock_area($assignment->kitchen) }}</strong></div>
+            <div class="detail-item"><span>Source</span><strong>{{ stock_area($assignment->sourceLocation) }}</strong></div>
+            <div class="detail-item"><span>Destination</span><strong>{{ stock_area($assignment->destinationLocation) }}</strong></div>
             <div class="detail-item"><span>Confirmed</span><strong>{{ $assignment->confirmed_at?->format('M j, Y g:i A') ?? '—' }}</strong></div>
             @if($assignment->isReversed())
                 <div class="detail-item"><span>Reversed</span><strong>{{ $assignment->reversed_at?->format('M j, Y g:i A') }}</strong></div>
@@ -66,7 +66,7 @@
     @if($assignment->isConfirmed())
         <section class="panel-card">
             <h2>Reverse assignment</h2>
-            <p>Returns the same base quantities from the kitchen location back to Main Store. Blocked if kitchen stock is insufficient.</p>
+            <p>Returns the same base quantities from Kitchen back to Main Store. Blocked if kitchen stock is insufficient.</p>
             <form method="POST" action="{{ route('restaurant.kitchen-inventory.assignments.reverse', $assignment) }}" class="form-grid">
                 @csrf
                 <input type="hidden" name="idempotency_key" value="{{ $reversalKey }}">

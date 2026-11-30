@@ -49,9 +49,9 @@ class KitchenMasterService
 
             $location = InventoryLocation::create([
                 'restaurant_id' => $actor->restaurant_id,
-                'name' => $name.' Kitchen Store',
+                'name' => 'Kitchen',
                 'code' => $locationCode,
-                'description' => 'Dedicated inventory location for kitchen '.$name,
+                'description' => 'Dedicated inventory location for Kitchen',
                 'status' => 'active',
                 'location_kind' => 'kitchen',
             ]);
@@ -97,7 +97,7 @@ class KitchenMasterService
                 ->where('restaurant_id', $actor->restaurant_id)
                 ->where('id', $locked->inventory_location_id)
                 ->update([
-                    'name' => $name.' Kitchen Store',
+                    'name' => 'Kitchen',
                     'status' => $status === 'active' ? 'active' : 'inactive',
                     'updated_at' => now(),
                 ]);

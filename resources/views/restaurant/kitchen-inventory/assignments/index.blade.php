@@ -61,8 +61,8 @@
                             <td>{{ $assignment->business_date?->format('M j, Y') }}</td>
                             <td>{{ $assignment->slip_number }}</td>
                             <td>{{ $assignment->assignment_number }}</td>
-                            <td>{{ $assignment->kitchen?->name }}</td>
-                            <td>{{ $assignment->sourceLocation?->name }} → {{ $assignment->destinationLocation?->name }}</td>
+                            <td>{{ stock_area($assignment->kitchen) }}</td>
+                            <td>{{ stock_transfer_direction($assignment->sourceLocation, $assignment->destinationLocation) }}</td>
                             <td><span class="status-pill status-{{ $assignment->status }}">{{ str($assignment->status)->title() }}</span></td>
                             <td class="table-actions">
                                 <a href="{{ route('restaurant.kitchen-inventory.assignments.show', $assignment) }}">View</a>

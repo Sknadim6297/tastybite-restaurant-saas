@@ -60,7 +60,7 @@
                         <tr>
                             <td>{{ $closing->business_date?->format('M j, Y') }}</td>
                             <td>{{ $closing->closing_number }}</td>
-                            <td>{{ $closing->kitchen?->name }}</td>
+                            <td>{{ stock_area($closing->kitchen) }}</td>
                             <td><span class="status-pill status-{{ $closing->status }}">{{ str($closing->status)->title() }}</span></td>
                             <td>{{ $closing->confirmed_at?->format('M j, Y g:i A') ?? '—' }}</td>
                             <td class="table-actions">

@@ -17,8 +17,8 @@
 
     <section class="panel-card">
         <div class="detail-grid">
-            <div class="detail-item"><span>Kitchen</span><strong>{{ $closing->kitchen?->name }}</strong></div>
-            <div class="detail-item"><span>Location</span><strong>{{ $closing->location?->name }}</strong></div>
+            <div class="detail-item"><span>Kitchen</span><strong>{{ stock_area($closing->kitchen) }}</strong></div>
+            <div class="detail-item"><span>Location</span><strong>{{ stock_area($closing->location) }}</strong></div>
             <div class="detail-item"><span>Confirmed</span><strong>{{ $closing->confirmed_at?->format('M j, Y g:i A') ?? '—' }}</strong></div>
             @if($closing->status === 'reopened')
                 <div class="detail-item"><span>Reopened</span><strong>{{ $closing->reopened_at?->format('M j, Y g:i A') }}</strong></div>

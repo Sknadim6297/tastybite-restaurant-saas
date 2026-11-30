@@ -61,7 +61,7 @@
                         <tr>
                             <td>{{ $record->business_date?->format('M j, Y') }}</td>
                             <td>{{ $record->wastage_number }}</td>
-                            <td>{{ $record->kitchen?->name }}</td>
+                            <td>{{ stock_area($record->kitchen) }}</td>
                             <td>{{ $record->item?->name }}</td>
                             <td>{{ qty($record->quantity) }} {{ $record->unit?->abbreviation }} ({{ qty($record->base_quantity) }} {{ $record->item?->baseUnit?->abbreviation }})</td>
                             <td>{{ str($record->reason)->replace('_', ' ')->title() }}</td>
