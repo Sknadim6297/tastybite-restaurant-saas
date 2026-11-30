@@ -41,10 +41,12 @@ class InventoryStockService
                     continue;
                 }
                 $item = InventoryItem::query()->where('restaurant_id', $receipt->restaurant_id)->findOrFail($mapping->inventory_item_id);
+                if (! $item->track_batches && ! $item->track_expiry) {
+                    continue;
+                }
                 $details = DB::table('inventory_grn_item_details')->where('restaurant_id', $receipt->restaurant_id)
                     ->where('receipt_item_id', $line->id)->first();
-                if (($item->track_batches || $item->track_expiry)
-                    && (blank($details?->batch_number) || ($item->track_expiry && blank($details?->expires_at)))) {
+                if (blank($details?->batch_number) || ($item->track_expiry && blank($details?->expires_at))) {
                     $pending[] = $line->item_name.' (batch and expiry details required)';
                 }
             }
@@ -71,9 +73,9 @@ class InventoryStockService
                 $batch = null;
                 $batchReceivedQuantity = BigDecimal::zero();
                 $batchCost = BigDecimal::zero();
-                $details = DB::table('inventory_grn_item_details')->where('restaurant_id', $receipt->restaurant_id)
-                    ->where('receipt_item_id', $line->id)->first();
                 if ($item->track_batches || $item->track_expiry) {
+                    $details = DB::table('inventory_grn_item_details')->where('restaurant_id', $receipt->restaurant_id)
+                        ->where('receipt_item_id', $line->id)->first();
                     $batch = DB::table('inventory_item_batches')->where('restaurant_id', $receipt->restaurant_id)
                         ->where('inventory_item_id', $item->id)->where('location_id', $location->id)
                         ->where('batch_number', $details->batch_number)->lockForUpdate()->first();
